@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS (MapKit): with `globe` and `showsUserLocation`, the blue user location dot no longer stays hidden for several seconds after the map opens (until a camera move or a later location update). The globe switch was flipped as soon as the 3D layer attached, before MapKit had placed its user location view; it now waits until the dot has been on screen for a second, or 10 seconds at most (straight away when the app may not use location). This also applies to `MapModelLayer` over another library's map (#5).
+- A callback prop that changes from a function to `undefined` (`onUserLocationChange={ready ? fn : undefined}`) no longer throws in Fabric's `cloneNodeWithNewProps`. Once given, a callback prop stays set and calls the latest function, or nothing; a new inline function on each render is no longer sent to the native view either (#5).
+- The npm README now shows the Munim Technologies star image too.
+
 ## [0.9.0] - 2026-11-16
 
 ### Added

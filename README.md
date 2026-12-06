@@ -1480,5 +1480,5 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 ---
 
 <a href="https://github.com/munimtechnologies/munim-maps">
-  <img alt="Enjoying Munim Technologies? Star the repo on GitHub" src="./.github/resources/star-repo.svg" width="50%">
+  <img alt="Enjoying Munim Technologies? Star the repo on GitHub" src="https://raw.githubusercontent.com/munimtechnologies/munim-maps/main/.github/resources/star-repo.svg" width="50%">
 </a>

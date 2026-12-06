@@ -129,6 +129,7 @@ public final class MunimModelLayer: NSObject {
 
   deinit {
     searchTimer?.invalidate()
+    globeHoldTimer?.invalidate()
   }
 
   public var isAttached: Bool { renderer.isAttached }
@@ -193,12 +194,92 @@ public final class MunimModelLayer: NSObject {
     if realisticElevation { keepRealisticElevation() }
     let map = renderer.mapView
     if globe, let map {
+      if globeOn !== map, holdsGlobe(for: map) { return }
       MapGlobe.set(true, on: map)
       globeOn = map
-    } else if let previous = globeOn {
-      MapGlobe.set(false, on: previous)
-      globeOn = nil
+      endGlobeHold()
+    } else {
+      endGlobeHold()
+      if let previous = globeOn {
+        MapGlobe.set(false, on: previous)
+        globeOn = nil
+      }
     }
+  }
+
+  // MARK: Waiting for the user location dot
+
+  /// Switching the globe on before MapKit has placed its user location view
+  /// hides the blue dot until MapKit lays annotations out again (the next
+  /// camera move, or a later location update), often for several seconds.
+  /// So a map that shows the user location gets the globe once the dot is
+  /// on screen, or after `globeHoldLimit` without a fix.
+  private struct GlobeHold {
+    weak var map: MKMapView?
+    /// When the map was first seen on screen.
+    var started: Date?
+    var dotSince: Date?
+    /// Read once per hold: the app may not be allowed to locate the user.
+    var mayLocate = true
+  }
+
+  private var globeHold: GlobeHold?
+  private var globeHoldTimer: Timer?
+  /// How long the dot has to be on screen before the globe comes on.
+  private static let globeHoldSettle: TimeInterval = 1
+  /// The longest the globe waits for the dot (no fix yet, or a slow one).
+  private static let globeHoldLimit: TimeInterval = 10
+
+  private func holdsGlobe(for map: MKMapView) -> Bool {
+    if globeHold?.map !== map { globeHold = GlobeHold(map: map) }
+    guard var hold = globeHold else { return false }
+    defer { globeHold = hold }
+    // Nothing is on screen yet, and `showsUserLocation` may still be on
+    // its way from React.
+    guard map.window != nil else {
+      hold.started = nil
+      startGlobeHoldTimer()
+      return true
+    }
+    let now = Date()
+    if hold.started == nil {
+      hold.started = now
+      hold.mayLocate = Self.mayLocate()
+    }
+    guard map.showsUserLocation, hold.mayLocate,
+          let started = hold.started, now.timeIntervalSince(started) < Self.globeHoldLimit
+    else { return false }
+    let placed = map.userLocation.location != nil
+      && map.view(for: map.userLocation)?.window != nil
+    if !placed {
+      hold.dotSince = nil
+    } else if let since = hold.dotSince {
+      if now.timeIntervalSince(since) >= Self.globeHoldSettle { return false }
+    } else {
+      hold.dotSince = now
+    }
+    startGlobeHoldTimer()
+    return true
+  }
+
+  private static func mayLocate() -> Bool {
+    switch CLLocationManager().authorizationStatus {
+    case .denied, .restricted: return false
+    default: return true
+    }
+  }
+
+  private func startGlobeHoldTimer() {
+    guard globeHoldTimer == nil else { return }
+    globeHoldTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+      self?.keepMapStyle()
+    }
+  }
+
+  private func endGlobeHold() {
+    globeHold = nil
+    globeHoldTimer?.invalidate()
+    globeHoldTimer = nil
   }
 
   private func keepRealisticElevation() {

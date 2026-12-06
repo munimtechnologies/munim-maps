@@ -67,6 +67,7 @@ import type {
 } from './specs/MapFeatures.nitro'
 import { pointsOfInterestFilter } from './services'
 import { createNativeList, sameNative } from './nativeList'
+import { useCallbackProp, useSticky } from './useCallbackProp'
 import { colorOr, normalizeColor } from './colors'
 import { resolveMapLibreRenderer } from './providers/maplibre'
 import {
@@ -502,12 +503,6 @@ function useStable<T>(value: T): T {
   return last.current
 }
 
-function useCallbackProp<A extends unknown[]>(
-  fn: ((...args: A) => void) | undefined
-) {
-  return useMemo(() => (fn ? callback(fn) : undefined), [fn])
-}
-
 export interface MapModelLayerProperties {
   models: MapModel[]
   zones?: MapZone[]
@@ -549,6 +544,8 @@ export interface MapModelLayerProperties {
    * Maps (MapKit only does this for satellite imagery). Uses a MapKit switch
    * that is not public API: it may stop working in an iOS update (the map
    * stays flat) and App Review may reject an app for it. Default false.
+   * With `showsUserLocation`, the globe comes on about a second after the
+   * user location dot appears (10 s at most), so it does not hide the dot.
    */
   globe?: boolean
   onModelPress?: (id: string) => void
@@ -690,6 +687,8 @@ export interface MunimMapViewProperties extends ProviderOptionProps {
    * Maps (MapKit only does this for satellite imagery). Uses a MapKit switch
    * that is not public API: it may stop working in an iOS update (the map
    * stays flat) and App Review may reject an app for it. Default false.
+   * With `showsUserLocation`, the globe comes on about a second after the
+   * user location dot appears (10 s at most), so it does not hide the dot.
    */
   globe?: boolean
   colorScheme?: MapColorScheme
@@ -944,12 +943,18 @@ export const MunimMapView = forwardRef<MunimMapViewRef, MunimMapViewProperties>(
       appliedRegion.current = region
       instance.current?.setRegion(region, 0)
     }
-    const wantsMoves = !!(props.onCameraMove || props.onRegionChangeStart)
-    const wantsChanges = !!(
-      props.onCameraChange ||
-      props.onRegionChangeComplete ||
-      props.onRegionChangeStart ||
-      props.region
+    // Sticky: a callback prop must not go back to `undefined` (see
+    // `useCallbackProp`).
+    const wantsMoves = useSticky(
+      !!(props.onCameraMove || props.onRegionChangeStart)
+    )
+    const wantsChanges = useSticky(
+      !!(
+        props.onCameraChange ||
+        props.onRegionChangeComplete ||
+        props.onRegionChangeStart ||
+        props.region
+      )
     )
     const onCameraMove = useMemo(
       () =>
@@ -1060,14 +1065,11 @@ export const MunimMapView = forwardRef<MunimMapViewRef, MunimMapViewProperties>(
     const onMapFeaturePress = useCallbackProp(props.onMapFeaturePress)
     const onError = useCallbackProp(props.onError)
     const onProviderEventProp = props.onProviderEvent
-    const onProviderEvent = useMemo(
-      () =>
-        onProviderEventProp
-          ? callback((event: ProviderEvent) =>
-              onProviderEventProp(parseProviderEvent(event))
-            )
-          : undefined,
-      [onProviderEventProp]
+    const onProviderEvent = useCallbackProp(
+      onProviderEventProp
+        ? (event: ProviderEvent) =>
+            latest.current.onProviderEvent?.(parseProviderEvent(event))
+        : undefined
     )
     const pointsOfInterest = pointsOfInterestFilter(props.pointsOfInterest)
     // Inline objects (`mapPadding={{ bottom: 80 }}`) stay the same value

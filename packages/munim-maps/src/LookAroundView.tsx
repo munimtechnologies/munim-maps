@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
 import { Platform, type StyleProp, type ViewStyle } from 'react-native'
-import { callback, getHostComponent } from 'react-native-nitro-modules'
+import { getHostComponent } from 'react-native-nitro-modules'
+import { useCallbackProp } from './useCallbackProp'
 import LookAroundViewConfig from '../nitrogen/generated/shared/json/LookAroundViewConfig.json'
 import type {
   LookAroundBadgePosition,
@@ -38,12 +38,6 @@ export interface LookAroundViewProperties {
   onFullScreenChange?: (fullScreen: boolean) => void
   onError?: (message: string) => void
   style?: StyleProp<ViewStyle>
-}
-
-function useCallbackProp<A extends unknown[]>(
-  fn: ((...args: A) => void) | undefined
-) {
-  return useMemo(() => (fn ? callback(fn) : undefined), [fn])
 }
 
 /**
