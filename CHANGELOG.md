@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-06
+
 ### Fixed
 
 - iOS (MapKit): with `globe` and `showsUserLocation`, the blue user location dot no longer stays hidden for several seconds after the map opens (until a camera move or a later location update). The globe switch was flipped as soon as the 3D layer attached, before MapKit had placed its user location view; it now waits until the dot has been on screen for a second, or 10 seconds at most (straight away when the app may not use location). This also applies to `MapModelLayer` over another library's map (#5).
