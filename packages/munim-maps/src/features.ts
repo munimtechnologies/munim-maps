@@ -145,9 +145,9 @@ export interface MapMarker {
    * Draw the marker over 3D models, so a place inside or behind a model
    * keeps its pin and label; it stays at its coordinate and still collides
    * with the other markers. Taps on it go to the marker, not to the model.
-   * MapLibre (native and GL JS), Mapbox and Cesium; MapKit and Google Maps
-   * cannot put a marker over the 3D layer (use a model with `image` or
-   * `label` there). GL JS markers are always over the models. Default false.
+   * MapLibre Native. MapLibre GL JS and Cesium always draw markers over the
+   * models; MapKit, Google Maps and Mapbox ignore it (there, a model with
+   * `image` or `label` is always over the others). Default false.
    */
   aboveModels?: boolean
 }

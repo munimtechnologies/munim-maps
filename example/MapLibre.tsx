@@ -39,11 +39,13 @@ const MODELS: MapModel[] = [
   { id: 'bus', coordinate: { latitude: 41.8829, longitude: -87.6279 }, source: VEHICLES['bus-city'], heading: 0, tint: '#0A84FF', screenSize: 26 },
   { id: 'taxi', coordinate: { latitude: 41.8822, longitude: -87.6271 }, source: VEHICLES['car-taxi'], heading: 90, screenSize: 22 },
   { id: 'balloon', coordinate: LOOP, altitude: 120, source: VEHICLES.balloon, screenSize: 56 },
+  // Decoration: taps go through it, and the marker in it is drawn over it.
+  { id: 'tower', coordinate: { latitude: 41.8841, longitude: -87.6248 }, shape: 'pyramid', size: { width: 54, height: 132, length: 46 }, color: '#5856D6', interactive: false },
 ]
 
 const MARKERS: MapMarker[] = [
   { id: 'pin', coordinate: { latitude: 41.8846, longitude: -87.6301 }, style: 'pin', color: '#FF3B30', title: 'Pin', callout: true },
-  { id: 'balloon', coordinate: { latitude: 41.8841, longitude: -87.6248 }, style: 'marker', glyph: '☕', color: '#AF52DE', title: 'Café', subtitle: 'A balloon with a glyph', callout: true, draggable: true },
+  { id: 'balloon', coordinate: { latitude: 41.8841, longitude: -87.6248 }, style: 'marker', glyph: '☕', color: '#AF52DE', title: 'Café', subtitle: 'A balloon with a glyph', callout: true, draggable: true, aboveModels: true },
   { id: 'label', coordinate: { latitude: 41.8808, longitude: -87.6302 }, style: 'label', title: 'The Loop', color: '#1C1C1E' },
   { id: 'dot', coordinate: { latitude: 41.8812, longitude: -87.6252 }, style: 'dot', color: '#34C759', size: 14 },
   {
@@ -170,6 +172,7 @@ function maplibreOptions(style: MapLibreStylePreset): MapLibreMapOptions {
         paint: { 'circle-radius': 0 },
       },
     ],
+    layersAboveModels: ['points-circle'],
     light: { anchor: 'viewport', intensity: 0.4 },
     transition: { duration: 300 },
     ornaments: { compass: { position: 'topRight', margin: { x: 12, y: 160 } }, scaleBar: { visible: true, position: 'bottomLeft', margin: { x: 12, y: 40 } } },
@@ -257,6 +260,13 @@ export function MapLibreScreen(props: { topInset: number; panel: boolean; autoCh
     await check('runtime layer from maplibre.layers renders', async () => {
       const hits = await ml.queryRenderedFeatures({ layers: ['points-circle'] })
       return hits.length > 0 ? `${hits.length} circles` : false
+    })
+    await check('layersAboveModels and aboveModels go over the models', async () => {
+      const layers = (await ml.getStyle()).layers
+      const circles = layers.indexOf('points-circle')
+      const above = layers.findIndex((id) => id.includes('|above-'))
+      const plain = layers.indexOf('munim-markers|opt')
+      return circles > plain && above > circles ? `${layers.length - circles} layers over the models` : false
     })
     await check('querySourceFeatures', async () => {
       const found = await ml.querySourceFeatures({ source: 'points', filter: ['>=', ['get', 'mag'], 3] })

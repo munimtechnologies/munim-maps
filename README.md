@@ -197,7 +197,8 @@ layer.onModelPress = { id in print(id) }
 - 🏢 **People in buildings**: round avatars that always face the camera float at their real height, with a stem down to the spot below and a floor badge such as `5F`
 - 🚴 **Riders**: `lift` floats an avatar over a vehicle model at any zoom
 - 🏷️ **Labels**: text pills that float above any model, for power-ups or names
-- 👆 **Taps**: `onModelPress` with the model's id; the map keeps every gesture
+- 👆 **Taps**: `onModelPress` with the model's id, for taps on the model itself; `interactive: false` lets them through to the markers and the map under a decorative model, and the map keeps every gesture
+- 📍 **Markers over models**: on MapLibre, `aboveModels` markers and `maplibre.layersAboveModels` draw a pin and its label over the building they are in ([details](#markers-and-layers-over-models))
 
 ### Globe, satellites and paths
 
@@ -380,7 +381,7 @@ Caveats: Mapbox's terms keep the logo and attribution on the map. Models on muni
 
 MapLibre Native draws any [MapLibre style](https://maplibre.org/maplibre-style-spec/); the default is [OpenFreeMap](https://openfreemap.org)'s Liberty style: OpenStreetMap data, free, no key, no account. On iOS add `"maplibre"` to the config plugin's `providers` (or `pod 'NitroMunimMaps/MapLibre'`); on Android it is built in.
 
-MapLibre Native has no globe and no 3D terrain, so the `maplibre` provider also has MapLibre GL JS 5, in a WebView: `maplibre={{ renderer: 'auto' }}` (the default) uses MapLibre Native unless the map asks for the globe (`globe`, `maplibre.projection`), 3D terrain (`maplibre.terrain`) or a sky (`maplibre.sky`), and GL JS then; `'web'` and `'native'` force one. GL JS and three.js load from jsDelivr the first time and stay on the device (or bundle them with `maplibre: { bundledWeb: true }`); munim-maps' 3D layer is drawn inside GL JS, so models stand on the terrain and on the globe:
+MapLibre Native has no globe and no 3D terrain, so the `maplibre` provider also has MapLibre GL JS 6, in a WebView: `maplibre={{ renderer: 'auto' }}` (the default) uses MapLibre Native unless the map asks for the globe (`globe`, `maplibre.projection`), 3D terrain (`maplibre.terrain`) or a sky (`maplibre.sky`), and GL JS then; `'web'` and `'native'` force one. GL JS and three.js load from jsDelivr the first time and stay on the device (or bundle them with `maplibre: { bundledWeb: true }`); GL JS 6 needs iOS 16.4 or an Android System WebView of version 94 or newer; munim-maps' 3D layer is drawn inside GL JS, so models stand on the terrain and on the globe:
 
 ```tsx
 <MunimMapView
@@ -420,9 +421,10 @@ await maplibre.offlineCreatePack({ name: 'Loop', bounds: { south, west, north, e
 
 - **The whole style spec**: sources (vector, raster, raster-dem, GeoJSON with clustering, image, `pmtiles://`, MLT) and all ten layer types with expressions and filters, written exactly as in a style JSON, at load (`maplibre.sources`, `layers`, `images`, `light`) or at runtime (`addSource`, `addLayer`, `setPaintProperty`, `setLayoutProperty`, `setFilter`, `moveLayer`, `setFeatureState`…). `styleJson` takes a whole style.
 - **Commands** (`maplibreCommands(ref)`): feature queries, cluster leaves and expansion zoom, `flyTo`, `resetNorth`, an offscreen snapshotter, offline packs with progress events, the ambient cache, database merges.
+- **Over 3D models**: `aboveModels` on a marker, or `layersAboveModels: ['stops']` for symbol layers, draws them over the models ([Markers and layers over models](#markers-and-layers-over-models)).
 - **Markers and shapes** are GeoJSON sources with style layers, so they sit in MapLibre's own layer stack, cluster natively and come back after a style change; munim-maps draws the callouts and the drag.
 - **Services**: `addressForCoordinate` and `openMapsServices` (Nominatim, Photon, OSRM, Valhalla). The public servers are for light use only (Nominatim: one request a second); set your own endpoints with `configureOpenMapsServices` and `maplibre.nominatimUrl` before shipping.
-- **Globe, 3D terrain, sky**: through the GL JS renderer (above); with `renderer: 'native'` MapLibre Native reports them unsupported and stays flat. GL JS has no offline packs (its commands reject saying so).
+- **Globe, 3D terrain, sky**: through the GL JS renderer (above); with `renderer: 'native'` MapLibre Native reports them unsupported and stays flat. Offline packs work there too, with the same commands: the files are kept in the app, apart from MapLibre Native's own database, and a download runs while a GL JS map is on screen (`offlineResumePack` carries on).
 - **Not in MapLibre**: traffic (no data in OpenStreetMap), Apple's place cards and Look Around. Satellite imagery needs your own tiles (`maplibre.satelliteTilesUrl`) or a keyed style.
 - **Attribution**: OpenStreetMap's licence asks for it, so the attribution button stays on unless you move or hide it (`maplibre.ornaments.attribution`).
 
@@ -430,7 +432,7 @@ Every MapLibre option, command and event, with what is left out and why, is in t
 
 ### Cesium
 
-`provider="cesium"` draws a 3D globe with [CesiumJS](https://cesium.com/platform/cesiumjs/) 1.147 (Apache-2.0) in a WebView the engine owns (`WKWebView` / `android.webkit.WebView`; no `react-native-webview`). CesiumJS (13 MB) loads from jsDelivr at that pinned version the first time and is kept on the device, so neither munim-maps nor the app carries it. To put it in the app instead (offline from the first launch), add `cesium@1.147.0` to the app's dependencies and turn on `cesium: { bundled: true }` in the config plugin (`munimMaps.cesiumBundled=true`, `MUNIM_MAPS_CESIUM_BUNDLED=1` without Expo): the build copies the minified CesiumJS, with its licence and third-party notices, from the app's `cesium` package. Without a key it shows OpenStreetMap imagery on a smooth globe; a [Cesium ion](https://ion.cesium.com) token adds Cesium World Terrain, Bing imagery, Cesium OSM Buildings and every ion asset.
+`provider="cesium"` draws a 3D globe with [CesiumJS](https://cesium.com/platform/cesiumjs/) 1.148 (Apache-2.0; needs iOS 16.4 or an Android System WebView of version 94 or newer) in a WebView the engine owns (`WKWebView` / `android.webkit.WebView`; no `react-native-webview`). CesiumJS (13 MB) loads from jsDelivr at that pinned version the first time and is kept on the device, so neither munim-maps nor the app carries it. To put it in the app instead (offline from the first launch), add `cesium@1.148.1` to the app's dependencies and turn on `cesium: { bundled: true }` in the config plugin (`munimMaps.cesiumBundled=true`, `MUNIM_MAPS_CESIUM_BUNDLED=1` without Expo): the build copies the minified CesiumJS, with its licence and third-party notices, from the app's `cesium` package. Without a key it shows OpenStreetMap imagery on a smooth globe; a [Cesium ion](https://ion.cesium.com) token adds Cesium World Terrain, Bing imagery, Cesium OSM Buildings and every ion asset.
 
 Setup: `"providers": ["cesium"]` in the config plugin (and `"cesiumIonToken": "…"` if you have one), or the `NitroMunimMaps/Cesium` subspec and `munimMaps.cesium=true` without Expo. The catalogue (`munim-maps-vehicles`) resolves to GLB on Cesium, so Cesium draws it; USDZ models still work, drawn by munim-maps' native 3D layer on Cesium's camera.
 
@@ -738,6 +740,8 @@ A column per engine and platform. ✅ works (checked on a device; Android on an 
 | Camera API, regions, conversions, gestures | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `setCamera`, `animateCamera`, `getCamera`, `setRegion`, `fitToCoordinates`, `pointForCoordinate`… |
 | Map events | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `onMapReady`, `onPress`, `onLongPress`, `onCameraMove`, `onCameraChange`, `onModelPress`. |
 | Markers, clustering, callouts, `MarkerView` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `MarkerView` on Android draws its views into an image marker (Mapbox: a view annotation). |
+| Taps through decorative models (`interactive: false`) | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | A tap has to hit the model's mesh; one `onModelPress` per tap. |
+| Markers and layers over models (`aboveModels`, `layersAboveModels`) | — | — | — | — | — | 🔨 | 🔨 | ✅ always | ✅ always | MapLibre GL JS too. See [Markers and layers over models](#markers-and-layers-over-models). |
 | Continuous marker drag (`onMarkerDrag`) | 🔨 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🔨 | ✅ | Between `onMarkerDragStart` and `onMarkerDragEnd`. |
 | react-native-maps' region API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `region`, `initialRegion`, `onRegionChangeStart`, `onRegionChangeComplete`, `animateToRegion`. |
 | Polylines, polygons, circles, tile overlays, overlay taps | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
@@ -837,7 +841,7 @@ import { MunimMapView } from 'munim-maps'
 | `occlusion` | `'none' \| 'buildings'` | `none` | Hide models behind buildings. See [Hidden behind buildings](#hidden-behind-buildings). |
 | `buildingTilesUrl` | `string` | OpenFreeMap | `{z}/{x}/{y}` vector tiles with an OpenMapTiles `building` layer. |
 | `followTerrain` | `boolean` | `false` | Keep models, paths and zones on MapKit's 3D terrain (satellite imagery with realistic elevation). See [Terrain](#terrain). |
-| `onModelPress` | `(id: string) => void` | | Not over react-native-maps on Android (Google's map has one click listener, react-native-maps') |
+| `onModelPress` | `(id: string) => void` | | Once per tap on a model that is `interactive`: on its mesh (6 points beside it still count), or within 22 points of the middle of a small one. Not over react-native-maps on Android (Google's map has one click listener, react-native-maps') |
 | `onAttachChange` | `(attached: boolean) => void` | | Fires when the map is found or lost. |
 | `onError` | `(message: string) => void` | | Load failures and other problems. |
 | `style` | `ViewStyle` | fills the parent | |
@@ -878,7 +882,7 @@ Ref (`MapModelLayerRef`): `isAttached()`, `measureAlignment()`.
 | `showsUserTrackingButton` | `boolean` | `false` |
 | `pitchButtonVisibility` | `'adaptive' \| 'visible' \| 'hidden'` | `hidden` (iOS 17+) |
 | `mapScope` | `string` | | name for standalone controls |
-| `pointsOfInterest` | `'all' \| 'none' \| string[]` | `all` (`MKPOICategory…` values or short names such as `'cafe'`) |
+| `pointsOfInterest` | `'all' \| 'none' \| string[]` | `all` (short names such as `'cafe'`, or `MKPOICategory…` values) |
 | `userTrackingMode` | `'none' \| 'follow' \| 'followWithHeading'` | `none` ([details](#follow-the-user-with-heading)) |
 | `zoomEnabled` / `scrollEnabled` / `rotateEnabled` / `pitchEnabled` | `boolean` | `true` |
 | `cameraDistanceRange` | `{ min?, max? }` (metres) | MapKit's |
@@ -918,6 +922,7 @@ Camera moves from code (`setCamera`, `animateCamera`, `flyCamera`, `setRegion`, 
 | `animationDuration` | `0` | Milliseconds to glide to a new `coordinate` instead of jumping, drawn natively every frame ([Gliding markers](#gliding-markers)). Also on `MarkerView`. |
 | `rotation` | `0` | Degrees clockwise about the anchor: from the screen's up, or from north with `flat` ([Rotated markers](#rotated-markers)). |
 | `flat` | `false` | Lie on the map: turn with it (and tilt, except on MapKit), so `rotation` is a compass heading. |
+| `aboveModels` | `false` | Draw the marker over 3D models instead of under them ([Markers and layers over models](#markers-and-layers-over-models)). Also on `MarkerView`. |
 | `calloutLeft`, `calloutRight` | none, `'detail'` | `'detail'`, `'info'`, `{ text }` or `{ symbol }` (a button), `{ image }` or `{ symbol, button: false }` (a picture); `null` for none. Taps fire `onCalloutAccessoryPress`. |
 | `calloutDetail` | | Several lines of text in the callout, in place of the subtitle. |
 
@@ -1011,12 +1016,12 @@ Functions, no map needed. All return promises and reject on Android.
 | `formatDistance(meters, { units?, style? })` | `MKDistanceFormatter` | `"1.2 mi"` |
 | `routePolyline(route, { id, strokeColor?, strokeColors?, strokeWidth? })` | | a `polylines` entry drawn like Apple Maps (under labels, round caps) |
 
-- **`MapItem`**: `identifier` (`MKMapItem.Identifier`, iOS 18+, stable between launches), `name`, `phoneNumber`, `url`, `category` (`MKPOICategory…`), `timeZone`, `latitude`, `longitude`, `isCurrentLocation`, and `address` (`name`, `street`, `city`, `region`, `postalCode`, `country`, `countryCode`, `formatted`, `shortAddress`).
+- **`MapItem`**: `identifier` (`MKMapItem.Identifier`, iOS 18+, stable between launches), `name`, `phoneNumber`, `url`, `category` (`MKPOICategory…`), `timeZone`, `latitude`, `longitude`, `isCurrentLocation`, and `address` (`name`, `street`, `city`, `region`, `postalCode`, `country`, `countryCode`, `formatted`, `shortAddress`, `fullAddress` on several lines and `cityWithContext`, such as `Cupertino, CA`; on iOS 26 and later from `MKAddress` and `MKAddressRepresentations`, in the device's language).
 - **`Route`**: `name`, `distance` (m), `expectedTravelTime` (s), `transportType`, `advisoryNotices`, `hasTolls`, `hasHighways`, `coordinates` (the full line) and `steps` (`instructions`, `notice`, `distance`, `transportType`, `coordinates`).
 - **Waypoints** (`from`, `to`): a coordinate, a `MapItem`, `{ mapItemId }` or `'currentLocation'`.
 - **`transportType`**: `'automobile'` (default), `'walking'`, `'cycling'`, `'transit'` (travel times only: MapKit gives no transit routes) or `'any'`.
 - **`directionsMode`** (`openInMaps`): `'none'` (show the places), `'automatic'` (the person's preferred mode), `'driving'`, `'walking'`, `'transit'`, `'cycling'`.
-- **Categories** (`pointsOfInterest`, `categories`): `MKPOICategory…` raw values or their short names, such as `'cafe'`, `'evCharger'`, `'nationalPark'` (`pointOfInterestCategory(name)` converts).
+- **Categories** (`pointsOfInterest`, `categories`): every MapKit category by its short name, such as `'cafe'`, `'evCharger'`, `'nationalPark'`, `'castle'` (iOS 18) or `'visitorCenter'` (iOS 27; also `'airportTerminal'`, `'restArea'`, `'scenicView'`, `'rangerStation'`, `'picnicArea'`, `'ticketOffice'`, `'informationBooth'`, `'automotiveDealership'`, `'motorbikeDealership'` and `'commercialVehicleDealership'`), or its `MKPOICategory…` raw value. One the device's iOS does not know matches nothing. `pointOfInterestCategory(name)` converts, and `PointOfInterestCategoryName` lists them.
 
 ### Coming from react-native-maps
 
@@ -1077,6 +1082,7 @@ Functions, no map needed. All return promises and reject on Android.
 | `effect` | | `'exhaust'`: an engine plume pointing down from the model's base, sized to the model, stopping at the ground. `'smoke'`: a billowing cloud `size.width` metres across, for use without `source`. `'contrail'`: two white trails left in the sky behind a model moving with `motion`. |
 | `effectIntensity` | `1` | 0...1, to throttle up or let the smoke clear. |
 | `effectOrigins` | | `[x, y, z][]` in the model's metres (x right, y up, z back): where the effect starts, such as one contrail per engine. |
+| `interactive` | `true` | `false`: the model takes no taps, so they reach the markers, overlays and map under it. No model takes taps without an `onModelPress` either. |
 | `occluder` | `false` | Draws nothing but hides other models behind it, like buildings do: stand-ins for things on the map, such as a bridge's railings. |
 | `motion` | | `{ keyframes: [{ t, coordinate, altitude?, heading? }], start, loop? }`: moves the model along keyframes natively every frame, so motion stays smooth whatever JavaScript is doing. `start` is seconds since 1970 (`Date.now() / 1000`); without `heading` the model faces where it is going. |
 | `visible` | `true` | |
@@ -1218,6 +1224,32 @@ A marker that follows something live (a bus, a friend, a delivery) only needs a 
 | `MarkerView` `animationDuration` | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 | 🔨 |
 
 🔨 built, not yet checked on a device. Google's photorealistic 3D map (`google={{ mode: '3d' }}`) gets the markers once a frame. Try it in the example: Engines › Glide (`munimmapsexample://glide/<provider>`), with "1000 markers" for a thousand gliding dots.
+
+### Markers and layers over models
+
+munim-maps draws 3D models over the map, so a big one covers the pins and labels in it and behind it. On MapLibre, choose what goes over the models instead:
+
+```tsx
+<MunimMapView
+  provider="maplibre"
+  models={[{ id: 'tower', coordinate, source: require('./tower.glb'), interactive: false }]}
+  markers={[{ id: 'cafe', coordinate, title: 'Café', aboveModels: true }]}
+  maplibre={{
+    sources: { stops: { type: 'geojson', data: stops } },
+    layers: [{ id: 'stops', type: 'symbol', source: 'stops', layout: { 'icon-image': 'bus', 'text-field': ['get', 'name'] } }],
+    // Your own layers, or the style's, by id; bottom first.
+    layersAboveModels: ['stops'],
+  }}
+/>
+```
+
+They stay at their coordinates and collide as symbols at the top of the style do: with one another, and before every other label. A tap on one is for it, not for a model behind it; a layer's taps arrive at `onPress`, for `queryRenderedFeatures`. A cluster goes over the models when any marker with its `clusteringId` may.
+
+- **MapLibre Native, iOS**: while something is over the models, they are drawn inside the map, between its layers, in the same frame.
+- **MapLibre Native, Android**: a second, see-through map over the models draws only the chosen layers and follows the first one's camera, so it uses more memory while there are any, and what is in it can be a frame behind in a fast pan. `fill-extrusion`, `heatmap`, `hillshade`, `color-relief` and `background` layers cannot be chosen there.
+- **MapLibre GL JS**: `layersAboveModels` go over the models; markers always are.
+- **Cesium**: markers are always over the models.
+- **MapKit, Google Maps and Mapbox** have no such option: their markers are under munim-maps' 3D layer. A model with an `image` (an avatar) or a `label` is always drawn over the other models there.
 
 ### Rotated markers
 
@@ -1467,7 +1499,8 @@ Development keys for Google Maps, Mapbox and Cesium are read at build time from 
 
 ## 🛣️ Roadmap
 
-- **MapLibre GL JS 6** (ES modules only) and offline tile packs for MapLibre's GL JS renderer; it runs GL JS 5.24 today.
+- **Maps 3D SDK for Android 16** (Google's stable release), once React Native's Kotlin can read it; munim-maps builds with 0.2.2 today.
+- **Markers over 3D models** on MapKit, Google Maps and Mapbox, as on MapLibre.
 
 ## 👏 Contributing
 

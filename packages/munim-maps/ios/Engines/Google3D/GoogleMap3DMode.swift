@@ -171,7 +171,7 @@ final class GoogleMap3DMode: Google3DMode {
       url: url,
       altitudeMode: model.altitudeReference == .sea ? .absolute : .relativeToGround,
       scale: scale(model, pose: pose),
-      heading: heading)
+      heading: heading, interactive: model.interactive)
   }
 
   /// `scale` × `google.modelScale`, and for `screenSize` the scale that
@@ -388,13 +388,15 @@ final class Google3DScene: ObservableObject {
     var altitudeMode: AltitudeMode
     var scale: Double
     var heading: Double
+    /// Takes taps (`MunimModel.interactive`).
+    var interactive = true
     /// Bumped when a still model changes, so the map makes it again.
     var generation = 0
     var key: String { "\(id)#\(generation)" }
 
     func sameLook(as other: ModelItem) -> Bool {
       position == other.position && url == other.url && altitudeMode == other.altitudeMode
-        && scale == other.scale && heading == other.heading
+        && scale == other.scale && heading == other.heading && interactive == other.interactive
     }
   }
 
@@ -624,6 +626,16 @@ final class Google3DScene: ObservableObject {
 struct Google3DMapView: View {
   @ObservedObject var scene: Google3DScene
 
+  private static func model(_ item: Google3DScene.ModelItem) -> GoogleMaps3D.Model {
+    GoogleMaps3D.Model(
+      position: item.position, url: item.url, altitudeMode: item.altitudeMode,
+      scale: Vector3D(x: item.scale, y: item.scale, z: item.scale),
+      // Google reads glTF files Z-up; munim-maps' (like every glTF) are
+      // Y-up, so they are stood up: tilt -90 (checked on an iPad, +90
+      // put them upside down under the street).
+      orientation: Orientation3D(heading: item.heading, tilt: -90, roll: 0))
+  }
+
   var body: some View {
     let scene = self.scene
     let _ = scene.cameraRevision
@@ -631,16 +643,12 @@ struct Google3DMapView: View {
       get: { [scene] in scene.camera },
       set: { [scene] value in scene.cameraFromMap(value) })
     GoogleMaps3D.Map(camera: binding, mode: scene.mode) {
-      ForEach(scene.models, id: \.key) { item in
-        GoogleMaps3D.Model(
-          position: item.position, url: item.url, altitudeMode: item.altitudeMode,
-          scale: Vector3D(x: item.scale, y: item.scale, z: item.scale),
-          // Google reads glTF files Z-up; munim-maps' (like every glTF) are
-          // Y-up, so they are stood up: tilt -90 (checked on an iPad, +90
-          // put them upside down under the street).
-          orientation: Orientation3D(heading: item.heading, tilt: -90, roll: 0)
-        )
-        .onTap { [weak scene] in scene?.owner?.modelTapped(item.id) }
+      ForEach(scene.models.filter(\.interactive), id: \.key) { item in
+        Self.model(item).onTap { [weak scene] in scene?.owner?.modelTapped(item.id) }
+      }
+      // Without a tap handler, taps go to what is under the model.
+      ForEach(scene.models.filter { !$0.interactive }, id: \.key) { item in
+        Self.model(item)
       }
       ForEach(scene.polygons, id: \.self) { item in
         GoogleMaps3D.Polygon(path: item.path, innerPaths: item.holes, altitudeMode: .clampToGround, zIndex: item.zIndex)
