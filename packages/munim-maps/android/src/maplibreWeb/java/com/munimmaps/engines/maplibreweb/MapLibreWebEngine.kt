@@ -297,6 +297,11 @@ class MapLibreWebEngine(context: Context) : MunimMapEngine, MapCameraSource {
             val uri = url.getQueryParameter("uri") ?: return notFound()
             response(readResource(uri), mime(uri.substringBefore('?').substringAfterLast('.', "")))
           }
+          path.startsWith("/offline/") -> {
+            val query = url.queryParameterNames.associateWith { url.getQueryParameter(it).orEmpty() }
+            val reply = MapLibreWebOffline.get(app).run(path.removePrefix("/offline/"), query, request.requestHeaders.orEmpty())
+            if (reply.status == 200) response(reply.data, reply.mime) else failed(reply.status)
+          }
           path.startsWith("/maplibre-gl/") -> library(MAPLIBRE, path.removePrefix("/maplibre-gl/"))
           path.startsWith("/three/") -> library(THREE, path.removePrefix("/three/"))
           else -> {
@@ -370,8 +375,11 @@ class MapLibreWebEngine(context: Context) : MunimMapEngine, MapCameraSource {
     return response(bytes, mime)
   }
 
-  private fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
-    mapOf("Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(ByteArray(0)))
+  private fun notFound() = failed(404)
+
+  /** An answer without a body. Android takes no 3xx here, and wants a reason. */
+  private fun failed(status: Int) = WebResourceResponse("text/plain", "utf-8", if (status in 300..399) 502 else status,
+    if (status == 404) "Not Found" else "Error", mapOf("Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(ByteArray(0)))
 
   /** The app's files: Metro's http, file paths, assets, raw and drawable resources (release builds). */
   private fun readResource(uri: String): ByteArray {

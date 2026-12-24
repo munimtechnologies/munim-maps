@@ -20,7 +20,8 @@ import simd
 ///   offline afterwards),
 /// - `/resource?uri=…` the app's files (`file://`, paths, Metro's `http://`)
 ///   and remote glTF models through munim-maps' model cache,
-/// - `/tile/<host>/<path>` https tiles fetched with an identifying User-Agent.
+/// - `/tile/<host>/<path>` https tiles fetched with an identifying User-Agent,
+/// - `/offline/…` the store of the page's offline packs (`MapLibreWebOffline`).
 final class MapLibreWebSchemeHandler: NSObject, WKURLSchemeHandler {
   static let scheme = "munim-maplibre"
   static let base = "munim-maplibre://app/"
@@ -119,6 +120,18 @@ final class MapLibreWebSchemeHandler: NSObject, WKURLSchemeHandler {
       var target = "https://" + path.dropFirst("/tile/".count)
       if let query = url.query { target += "?" + query }
       return fetch(target, task: task)
+    }
+    if path.hasPrefix("/offline/") {
+      let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+      let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
+      MapLibreWebOffline.shared.run(
+        String(path.dropFirst("/offline/".count)), query: query, headers: task.request.allHTTPHeaderFields ?? [:]
+      ) { reply in
+        DispatchQueue.main.async {
+          if reply.status == 200 { self.finish(task, data: reply.data, mime: reply.mime) } else { self.fail(task, status: reply.status) }
+        }
+      }
+      return
     }
     guard let root = Self.root else { return fail(task, status: 404) }
     let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path

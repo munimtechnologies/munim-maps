@@ -92,7 +92,9 @@
     let target = url
     // OpenStreetMap's raster tiles ask apps to identify themselves; WebKit
     // sends no Referer from the engine's URL scheme, so they go through it.
-    if (M.env.tileProxy && /^https:\/\/([a-c]\.)?tile\.openstreetmap\.org\//i.test(url)) target = M.tileUrl(url)
+    const offline = M.offlineUrl(url)
+    if (offline !== url) target = offline
+    else if (M.env.tileProxy && /^https:\/\/([a-c]\.)?tile\.openstreetmap\.org\//i.test(url)) target = M.tileUrl(url)
     return headers && Object.keys(headers).length ? { url: target, headers } : { url: target }
   }
 

@@ -142,7 +142,8 @@ export type PointOfInterestCategoryName =
  * `'visitorCenter'`) or MapKit's raw value (`'MKPOICategoryCafe'`). One newer
  * than the device's iOS matches nothing.
  */
-export type PointOfInterestCategory = PointOfInterestCategoryName | (string & {})
+export type PointOfInterestCategory =
+  PointOfInterestCategoryName | (string & {})
 
 /** The short names whose raw value is not just the name with a capital. */
 const RAW_CATEGORIES: Record<string, string> = {
