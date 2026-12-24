@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
 ### Added
 
 - `interactive` on models (#6): `false` keeps a decorative model visible and lets taps reach the markers, overlays and map under it, on every engine and in `MapModelLayer`. Without an `onModelPress` no model takes taps at all, so `onPress` fires over models again. Swift: `MunimModel.interactive`, `MunimModelLayer.takesTap(at:)` / `handleTap(at:)`.
