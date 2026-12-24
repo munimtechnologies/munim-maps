@@ -1015,7 +1015,7 @@
     const target = e.originalEvent && e.originalEvent.target
     if (target && target.closest && target.closest('.munim-marker, .munim-callout, .munim-cluster, .munim-control, .maplibregl-ctrl')) return
     const point = e.point
-    const model = M.modelHit && M.modelHit(point)
+    const model = M.modelHit && !M.isAboveModels(point) && M.modelHit(point)
     if (model) {
       M.emit('modelPress', { id: model })
       return

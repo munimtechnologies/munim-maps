@@ -786,9 +786,9 @@ class MapLibreWebEngine(context: Context) : MunimMapEngine, MapCameraSource {
     private const val ORIGIN = "https://$HOST"
 
     /** The MapLibre GL JS version the page is written for (and the bundled copy must be). */
-    const val MAPLIBRE_GL_VERSION = "5.24.1"
+    const val MAPLIBRE_GL_VERSION = "6.23.1"
     /** The three.js version the 3D layer is written for. */
-    const val THREE_VERSION = "0.187.0"
+    const val THREE_VERSION = "0.188.0"
 
     private val MAPLIBRE = Library("maplibre-gl", MAPLIBRE_GL_VERSION, "maplibre-gl",
       "https://cdn.jsdelivr.net/npm/maplibre-gl@$MAPLIBRE_GL_VERSION/dist/", "munimmaps.maplibre_gl_base_url")

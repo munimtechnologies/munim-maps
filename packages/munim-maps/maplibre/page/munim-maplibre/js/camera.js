@@ -15,7 +15,7 @@
   /** GL JS's vertical field of view, radians (36.87° unless changed). */
   M.fovy = function () {
     const map = M.map
-    const deg = map && map.transform && typeof map.transform.fov === 'number' ? map.transform.fov : 36.86989764584402
+    const deg = map && map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.86989764584402
     return M.toRad(deg)
   }
 
@@ -210,9 +210,29 @@
 
   // MARK: Camera state for the native side
 
-  /** The projection the custom-layer API exposes: matrices for mercator and globe. */
+  // GL JS 6 hands its projection only to custom layers, as they draw: this
+  // one draws nothing and keeps it. (GL JS 5 also had it on `map.transform`.)
+  let drawnProjection
+  const projectionProbe = {
+    id: 'munim-projection',
+    type: 'custom',
+    renderingMode: '2d',
+    render(gl, args) {
+      drawnProjection = args.defaultProjectionData
+      // The camera moved after the last post (which had the previous frame's).
+      postCamera(false)
+    },
+  }
+  M.styleHooks.push((map) => {
+    if (map.transform || map.getLayer(projectionProbe.id)) return
+    const first = (map.getStyle().layers || [])[0]
+    map.addLayer(projectionProbe, first && first.id)
+  })
+
+  /** The projection the custom-layer API exposes: matrices for mercator and globe. Undefined before the first frame. */
   M.projectionData = function () {
     const t = M.map.transform
+    if (!t) return drawnProjection
     try {
       return t.getProjectionDataForCustomLayer(true)
     } catch (e) {
@@ -230,7 +250,6 @@
     const container = map.getContainer()
     const p = map.getPadding()
     const data = M.projectionData()
-    const transform = map.transform
     return Object.assign(cam, {
       zoom: map.getZoom(),
       fovy: M.fovy(),
@@ -244,7 +263,7 @@
       fallbackMatrix: data ? list(data.fallbackMatrix) : undefined,
       clippingPlane: data ? list(data.clippingPlane) : undefined,
       terrain: M.drawsTerrain(),
-      centerElevation: transform && typeof transform.elevation === 'number' ? transform.elevation : 0,
+      centerElevation: M.num(map.getCenterElevation(), 0),
       dark: M.isDark(),
     })
   }
@@ -254,7 +273,7 @@
     if (!M.map || !M.styleLoaded()) return
     const state = M.cameraState()
     if (withRegion) state.region = M.visibleRegion()
-    const key = JSON.stringify([state.latitude, state.longitude, state.distance, state.pitch, state.heading, state.width, state.height, state.transition, state.centerElevation, withRegion])
+    const key = JSON.stringify([state.latitude, state.longitude, state.distance, state.pitch, state.heading, state.width, state.height, state.transition, state.centerElevation, state.mainMatrix, withRegion])
     if (key === lastPosted && !withRegion) return
     lastPosted = key
     M.post({ t: 'cam', s: state })
