@@ -47,16 +47,117 @@ const NO_REGION: MapRegion = {
   longitudeDelta: 0,
 }
 
+/** MapKit's point-of-interest categories by short name, with the iOS version that added them. */
+export type PointOfInterestCategoryName =
+  // iOS 13
+  | 'airport'
+  | 'amusementPark'
+  | 'aquarium'
+  | 'atm'
+  | 'bakery'
+  | 'bank'
+  | 'beach'
+  | 'brewery'
+  | 'cafe'
+  | 'campground'
+  | 'carRental'
+  | 'evCharger'
+  | 'fireStation'
+  | 'fitnessCenter'
+  | 'foodMarket'
+  | 'gasStation'
+  | 'hospital'
+  | 'hotel'
+  | 'laundry'
+  | 'library'
+  | 'marina'
+  | 'movieTheater'
+  | 'museum'
+  | 'nationalPark'
+  | 'nightlife'
+  | 'park'
+  | 'parking'
+  | 'pharmacy'
+  | 'police'
+  | 'postOffice'
+  | 'publicTransport'
+  | 'restaurant'
+  | 'restroom'
+  | 'school'
+  | 'stadium'
+  | 'store'
+  | 'theater'
+  | 'university'
+  | 'winery'
+  | 'zoo'
+  // iOS 18
+  | 'animalService'
+  | 'automotiveRepair'
+  | 'baseball'
+  | 'basketball'
+  | 'beauty'
+  | 'bowling'
+  | 'castle'
+  | 'conventionCenter'
+  | 'distillery'
+  | 'fairground'
+  | 'fishing'
+  | 'fortress'
+  | 'golf'
+  | 'goKart'
+  | 'hiking'
+  | 'kayaking'
+  | 'landmark'
+  | 'mailbox'
+  | 'miniGolf'
+  | 'musicVenue'
+  | 'nationalMonument'
+  | 'planetarium'
+  | 'rockClimbing'
+  | 'rvPark'
+  | 'skatePark'
+  | 'skating'
+  | 'skiing'
+  | 'soccer'
+  | 'spa'
+  | 'surfing'
+  | 'swimming'
+  | 'tennis'
+  | 'volleyball'
+  // iOS 27
+  | 'airportTerminal'
+  | 'automotiveDealership'
+  | 'commercialVehicleDealership'
+  | 'informationBooth'
+  | 'motorbikeDealership'
+  | 'picnicArea'
+  | 'rangerStation'
+  | 'restArea'
+  | 'scenicView'
+  | 'ticketOffice'
+  | 'visitorCenter'
+
 /**
- * A point-of-interest category: MapKit's raw value (`'MKPOICategoryCafe'`)
- * or its short name (`'cafe'`, `'evCharger'`, `'nationalPark'`).
+ * A point-of-interest category: its short name (`'cafe'`, `'evCharger'`,
+ * `'visitorCenter'`) or MapKit's raw value (`'MKPOICategoryCafe'`). One newer
+ * than the device's iOS matches nothing.
  */
-export type PointOfInterestCategory = string
+export type PointOfInterestCategory = PointOfInterestCategoryName | (string & {})
+
+/** The short names whose raw value is not just the name with a capital. */
+const RAW_CATEGORIES: Record<string, string> = {
+  atm: 'MKPOICategoryATM',
+  evCharger: 'MKPOICategoryEVCharger',
+  rvPark: 'MKPOICategoryRVPark',
+}
 
 /** `'MKPOICategoryCafe'` for `'cafe'`; raw values pass through. */
 export function pointOfInterestCategory(name: string): string {
   if (name.startsWith('MKPOICategory')) return name
-  return `MKPOICategory${name.charAt(0).toUpperCase()}${name.slice(1)}`
+  return (
+    RAW_CATEGORIES[name] ??
+    `MKPOICategory${name.charAt(0).toUpperCase()}${name.slice(1)}`
+  )
 }
 
 /** `'all'`, `'none'` or categories, as the native side takes it. */
@@ -383,6 +484,8 @@ export function openInMaps(
       countryCode: '',
       formatted: '',
       shortAddress: '',
+      fullAddress: '',
+      cityWithContext: '',
     },
     isCurrentLocation: false,
     ...item,

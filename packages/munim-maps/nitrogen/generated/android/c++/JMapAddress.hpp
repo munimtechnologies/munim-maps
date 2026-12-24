@@ -49,6 +49,10 @@ namespace margelo::nitro::munimmaps {
       jni::local_ref<jni::JString> formatted = this->getFieldValue(fieldFormatted);
       static const auto fieldShortAddress = clazz->getField<jni::JString>("shortAddress");
       jni::local_ref<jni::JString> shortAddress = this->getFieldValue(fieldShortAddress);
+      static const auto fieldFullAddress = clazz->getField<jni::JString>("fullAddress");
+      jni::local_ref<jni::JString> fullAddress = this->getFieldValue(fieldFullAddress);
+      static const auto fieldCityWithContext = clazz->getField<jni::JString>("cityWithContext");
+      jni::local_ref<jni::JString> cityWithContext = this->getFieldValue(fieldCityWithContext);
       return MapAddress(
         name->toStdString(),
         street->toStdString(),
@@ -58,7 +62,9 @@ namespace margelo::nitro::munimmaps {
         country->toStdString(),
         countryCode->toStdString(),
         formatted->toStdString(),
-        shortAddress->toStdString()
+        shortAddress->toStdString(),
+        fullAddress->toStdString(),
+        cityWithContext->toStdString()
       );
     }
 
@@ -68,7 +74,7 @@ namespace margelo::nitro::munimmaps {
      */
     [[maybe_unused]]
     static jni::local_ref<JMapAddress::javaobject> fromCpp(const MapAddress& value) {
-      using JSignature = JMapAddress(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>);
+      using JSignature = JMapAddress(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -81,7 +87,9 @@ namespace margelo::nitro::munimmaps {
         jni::make_jstring(value.country),
         jni::make_jstring(value.countryCode),
         jni::make_jstring(value.formatted),
-        jni::make_jstring(value.shortAddress)
+        jni::make_jstring(value.shortAddress),
+        jni::make_jstring(value.fullAddress),
+        jni::make_jstring(value.cityWithContext)
       );
     }
   };

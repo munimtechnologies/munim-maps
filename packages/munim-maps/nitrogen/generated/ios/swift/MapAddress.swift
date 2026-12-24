@@ -18,8 +18,8 @@ public extension MapAddress {
   /**
    * Create a new instance of `MapAddress`.
    */
-  init(name: String, street: String, city: String, region: String, postalCode: String, country: String, countryCode: String, formatted: String, shortAddress: String) {
-    self.init(std.string(name), std.string(street), std.string(city), std.string(region), std.string(postalCode), std.string(country), std.string(countryCode), std.string(formatted), std.string(shortAddress))
+  init(name: String, street: String, city: String, region: String, postalCode: String, country: String, countryCode: String, formatted: String, shortAddress: String, fullAddress: String, cityWithContext: String) {
+    self.init(std.string(name), std.string(street), std.string(city), std.string(region), std.string(postalCode), std.string(country), std.string(countryCode), std.string(formatted), std.string(shortAddress), std.string(fullAddress), std.string(cityWithContext))
   }
 
   @inline(__always)
@@ -65,5 +65,15 @@ public extension MapAddress {
   @inline(__always)
   var shortAddress: String {
     return String(self.__shortAddress)
+  }
+  
+  @inline(__always)
+  var fullAddress: String {
+    return String(self.__fullAddress)
+  }
+  
+  @inline(__always)
+  var cityWithContext: String {
+    return String(self.__cityWithContext)
   }
 }

@@ -68,6 +68,7 @@ import com.munimmaps.engine.MunimMapEngineFactory
 import com.munimmaps.engine.MunimMapEngineListener
 import com.munimmaps.engine.MunimMapsConfiguration
 import com.munimmaps.engine.UnavailableMapEngine
+import com.munimmaps.engine.mapAddress
 import com.munimmaps.models.MunimModelLayer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1049,10 +1050,11 @@ class GoogleMapEngine(internal val context: Context) : MunimMapEngine, MapCamera
           ?.firstOrNull() ?: error("No address here")
         val street = listOfNotNull(a.subThoroughfare, a.thoroughfare).joinToString(" ")
         val lines = (0..a.maxAddressLineIndex).mapNotNull { a.getAddressLine(it) }
-        MapAddress(
+        mapAddress(
           a.featureName ?: "", street, a.locality ?: "", a.adminArea ?: "", a.postalCode ?: "",
           a.countryName ?: "", a.countryCode ?: "", lines.joinToString(", "),
           listOf(street, a.locality ?: "").filter { it.isNotEmpty() }.joinToString(", "),
+          fullAddress = lines.joinToString("\n"),
         )
       }
       main.post { completion(result) }

@@ -70,6 +70,7 @@ import com.munimmaps.engine.MunimMapEngineListener
 import com.munimmaps.engine.MunimMapsConfiguration
 import com.munimmaps.engine.ProviderJson
 import com.munimmaps.engine.UnavailableMapEngine
+import com.munimmaps.engine.mapAddress
 import com.munimmaps.models.MunimModelLayer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -737,7 +738,7 @@ class MapboxMapEngine(context: Context) : MunimMapEngine, MapCameraSource {
     val street = ctx("address").ifEmpty {
       listOf(ctx("address", "address_number"), ctx("street")).filter { it.isNotEmpty() }.joinToString(" ")
     }.ifEmpty { ctx("street") }
-    return MapAddress(
+    return mapAddress(
       name = props.optString("name", ""),
       street = street,
       city = ctx("place").ifEmpty { ctx("locality") },
