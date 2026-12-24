@@ -39,6 +39,7 @@ extension NativeMapModel {
     model.shape = MunimShape(rawValue: shape.stringValue) ?? .box
     model.screenSize = screenSize
     model.groundShadow = groundShadow
+    model.interactive = interactive
     return model
   }
 }
@@ -102,6 +103,7 @@ extension NativeMarker {
     marker.animationDuration = animationDuration
     marker.rotation = rotation
     marker.flat = flat
+    marker.aboveModels = aboveModels
     return marker
   }
 }

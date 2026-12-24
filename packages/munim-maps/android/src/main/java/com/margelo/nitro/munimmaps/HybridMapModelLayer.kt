@@ -72,7 +72,6 @@ class HybridMapModelLayer(context: ThemedReactContext) : HybridMapModelLayerSpec
   init {
     frame.addView(layer.view, FrameLayout.LayoutParams(
       FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-    layer.onModelPress = { id -> onModelPress?.invoke(id) }
     layer.onError = { message -> onError?.invoke(message) }
   }
 
@@ -195,7 +194,9 @@ class HybridMapModelLayer(context: ThemedReactContext) : HybridMapModelLayerSpec
   override var realisticElevation: Boolean = false
   /** MapKit only. */
   override var globe: Boolean = false
+  /** Handed on as it is: without a listener the models take no taps. */
   override var onModelPress: ((id: String) -> Unit)? = null
+    set(value) { field = value; layer.onModelPress = value }
   override var onAttachChange: ((attached: Boolean) -> Unit)? = null
   override var onError: ((message: String) -> Unit)? = null
 

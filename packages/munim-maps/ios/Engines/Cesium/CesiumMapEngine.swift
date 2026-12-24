@@ -181,6 +181,10 @@ final class CesiumMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults,
   }
 
   private func handleEvent(_ name: String, _ d: [String: Any]) {
+    // The models on the layer over the page take a tap before anything the
+    // page found there but its markers.
+    if ["press", "overlayPress", "mapFeaturePress"].contains(name), d["x"] != nil,
+       modelLayer.handleTap(at: CGPoint(x: double(d, "x"), y: double(d, "y"))) { return }
     switch name {
     case "mapReady":
       guard !readyReported else { return }
@@ -188,11 +192,7 @@ final class CesiumMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults,
       onMapReady?()
     case "press":
       let point = CGPoint(x: double(d, "x"), y: double(d, "y"))
-      if let id = modelLayer.modelHit(at: point) {
-        modelLayer.onModelPress?(id)
-      } else {
-        onPress?(coordinate(d), point)
-      }
+      onPress?(coordinate(d), point)
     case "longPress":
       onLongPress?(coordinate(d), CGPoint(x: double(d, "x"), y: double(d, "y")))
     case "cameraMove": onCameraMove?(camera(d))
@@ -670,6 +670,8 @@ final class CesiumMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults,
 }
 /// Cesium's camera as munim-maps' native 3D layer reads it.
 final class CesiumCameraSource: MapCameraSource {
+  /// `handleEvent` does, from the page's taps.
+  let handlesModelTaps = true
   weak var engine: CesiumMapEngine?
 
   var cameraView: UIView? { engine?.webCameraView }

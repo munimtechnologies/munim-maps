@@ -260,7 +260,7 @@ class HybridMarkerView(context: ThemedReactContext) : HybridMarkerViewSpec() {
       subtitleVisibility = FeatureVisibility.ADAPTIVE, glyphSymbol = "", selectedGlyphSymbol = "",
       glyphColor = "", animatesWhenAdded = false, leftCalloutAccessory = NO_ACCESSORY,
       rightCalloutAccessory = NO_ACCESSORY, calloutDetail = "", animationDuration = 0.0,
-      rotation = 0.0, flat = false,
+      rotation = 0.0, flat = false, aboveModels = false,
     )
   }
 }

@@ -124,6 +124,14 @@ export interface MapLibreMapOptions {
   sources?: Record<string, MapLibreSource>
   /** Layers to add to the style, in order. */
   layers?: MapLibreLayer[]
+  /**
+   * Layers to draw over 3D models, by id, bottom first: your own `layers` or
+   * the style's (its place names, say). They keep their place on the map and
+   * collide as symbols at the top of the style do, over every other layer; a
+   * tap on one goes to the map (`onPress`), not to a model behind it. For
+   * `markers`, use their `aboveModels`.
+   */
+  layersAboveModels?: string[]
   /** Images for `icon-image`, `fill-pattern`…: a URL or `{ uri, sdf }`. */
   images?: Record<string, string | { uri: string; sdf?: boolean }>
   /** The style's light (style-spec `light`). */

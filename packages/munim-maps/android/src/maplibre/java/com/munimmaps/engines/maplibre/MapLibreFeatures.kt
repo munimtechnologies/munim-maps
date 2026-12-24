@@ -95,8 +95,17 @@ internal class MapLibreFeatures(
   private val photos = HashMap<String, Bitmap>()
   private val loading = HashSet<String>()
   private val images = HashMap<String, Bitmap>()
+  private val clusterImages = HashSet<String>()
   private val markerIds = HashMap<String, NativeMarker>()
   private var markerSources = HashSet<String>()
+  /** The marker sources with markers over the 3D models, and their data. */
+  private val aboveSources = LinkedHashMap<String, AboveSource>()
+  private class AboveSource(val clusterId: String, val json: String)
+  /** The style of the map over the 3D models ([MapLibreAboveModels]). */
+  private var aboveStyle: Style? = null
+  val hasMarkersAboveModels: Boolean get() = aboveSources.isNotEmpty()
+  /** [hasMarkersAboveModels] changed. */
+  var onAboveModelsChanged: (() -> Unit)? = null
   private var shapeLayers = ArrayList<String>()
   private var shapeSources = ArrayList<String>()
   /** Everything but polygon and circle geometry; while it stays the same, new geometry updates the sources in place. */
@@ -122,6 +131,9 @@ internal class MapLibreFeatures(
     const val SLOT_USER = "munim-slot-user"
     const val SLOT_SHAPES = "munim-slot-shapes"
     const val SLOT_MARKERS = "munim-slot-markers"
+    // Over the 3D models ([MapLibreAboveModels]): the app's chosen layers, then `aboveModels` markers.
+    const val SLOT_ABOVE_USER = "munim-slot-above-user"
+    const val SLOT_ABOVE = "munim-slot-above"
     private const val MARKERS = "munim-markers"
     private const val CLUSTER_PREFIX = "munim-cluster|"
     const val EARTH_RADIUS = 6_371_008.8
@@ -135,7 +147,10 @@ internal class MapLibreFeatures(
   fun restore(style: Style) {
     this.style = style
     images.clear()
+    clusterImages.clear()
     markerSources.clear()
+    aboveSources.clear()
+    aboveStyle = null
     shapeLayers.clear()
     shapeSources.clear()
     shapeSignature = null
@@ -146,7 +161,7 @@ internal class MapLibreFeatures(
     titleFont = layers.asSequence().filterIsInstance<SymbolLayer>()
       .mapNotNull { (it.textFont.value as? Array<*>)?.filterIsInstance<String>()?.toTypedArray() }
       .firstOrNull { it.isNotEmpty() }
-    for (slot in listOf(SLOT_USER, SLOT_SHAPES, SLOT_MARKERS)) {
+    for (slot in listOf(SLOT_USER, SLOT_SHAPES, SLOT_MARKERS, SLOT_ABOVE_USER, SLOT_ABOVE)) {
       if (style.getLayer(slot) == null) {
         style.addLayer(BackgroundLayer(slot).withProperties(PropertyFactory.visibility("none")))
       }
@@ -158,6 +173,38 @@ internal class MapLibreFeatures(
 
   fun detachStyle() {
     style = null
+    aboveStyle = null
+  }
+
+  /** The map over the 3D models has a new style (or none): draw the `aboveModels` markers in it. */
+  fun setAboveStyle(style: Style?) {
+    aboveStyle = style
+    if (style == null) return
+    images.forEach { (name, bitmap) -> style.addImage(name, bitmap) }
+    aboveSources.forEach { (id, source) -> showAbove(style, id, source) }
+  }
+
+  private fun showAbove(style: Style, sourceId: String, above: AboveSource) {
+    val source = style.getSourceAs<GeoJsonSource>(sourceId)
+    if (source != null) {
+      source.setGeoJson(above.json)
+      return
+    }
+    style.addSource(markerSource(sourceId, above.clusterId, above.json))
+    addMarkerLayers(style, sourceId, above.clusterId, above = true, faint = false, slot = null)
+    if (above.clusterId.isNotEmpty()) addClusterLayer(style, sourceId, above.clusterId, faint = false, slot = null)
+  }
+
+  private fun hideAbove(sourceId: String) {
+    val style = aboveStyle ?: return
+    style.layers.filter { it.id.startsWith("$sourceId|") }.forEach { style.removeLayer(it) }
+    style.removeSource(sourceId)
+  }
+
+  private fun addImage(name: String, bitmap: Bitmap) {
+    images[name] = bitmap
+    style?.addImage(name, bitmap)
+    aboveStyle?.addImage(name, bitmap)
   }
 
   // MARK: Markers
@@ -202,7 +249,10 @@ internal class MapLibreFeatures(
   private fun dropViewBitmap(uri: String) {
     if (viewBitmaps.remove(uri) == null) return
     val name = "munim-view|$uri"
-    if (images.remove(name) != null) style?.removeImage(name)
+    if (images.remove(name) != null) {
+      style?.removeImage(name)
+      aboveStyle?.removeImage(name)
+    }
   }
 
   private fun showMarkers(value: Array<NativeMarker>) {
@@ -219,7 +269,11 @@ internal class MapLibreFeatures(
 
   fun setClusterStyles(value: Array<NativeClusterStyle>) {
     clusterStyles = value.associateBy { it.clusteringId }
-    style?.let { s -> s.layers.filter { it.id.startsWith("munim-clusters-") }.forEach { s.removeLayer(it) } }
+    // The balloons drawn so far, again with the new look.
+    for (name in clusterImages.toList()) {
+      imageMissing(name, style)
+      imageMissing(name, aboveStyle)
+    }
     applyMarkers()
   }
 
@@ -251,18 +305,14 @@ internal class MapLibreFeatures(
     viewBitmaps[m.imageUri]?.let { bitmap ->
       // A MarkerView: the views as drawn (their density is set).
       val name = "munim-view|${m.imageUri}"
-      if (!images.containsKey(name)) {
-        images[name] = bitmap
-        style?.addImage(name, bitmap)
-      }
+      if (!images.containsKey(name)) addImage(name, bitmap)
       return name
     }
     val drawn = MarkerBitmaps.draw(m, photos[m.imageUri], density, selected)
     val name = "munim-m|" + Integer.toHexString((MarkerBitmaps.key(m, photos[m.imageUri] != null) + selected).hashCode())
     if (!images.containsKey(name)) {
       drawn.bitmap.density = (density * 160).toInt()
-      images[name] = drawn.bitmap
-      style?.addImage(name, drawn.bitmap)
+      addImage(name, drawn.bitmap)
     }
     return name
   }
@@ -290,6 +340,7 @@ internal class MapLibreFeatures(
         .put("req", required)
         .put("rotation", if (m.rotation.isFinite()) m.rotation else 0.0)
         .put("flat", m.flat)
+        .put("above", m.aboveModels)
         .put("titleOffset", h * (1 - ay)))
   }
 
@@ -301,6 +352,7 @@ internal class MapLibreFeatures(
     val visible = markers.filter { it.visible }
     val groups = visible.groupBy { it.clusteringId }
     val wanted = HashSet<String>()
+    val hadAbove = hasMarkersAboveModels
     for ((clusterId, members) in groups + (if (groups.containsKey("")) emptyMap() else mapOf("" to emptyList()))) {
       val sourceId = if (clusterId.isEmpty()) MARKERS else "$MARKERS-c-$clusterId"
       wanted.add(sourceId)
@@ -309,24 +361,59 @@ internal class MapLibreFeatures(
       if (source != null) {
         source.setGeoJson(json)
       } else {
-        val options = GeoJsonOptions()
-        if (clusterId.isNotEmpty()) options.withCluster(true).withClusterRadius(48).withClusterMaxZoom(18)
-        style.addSource(GeoJsonSource(sourceId, json, options))
-        addMarkerLayers(style, sourceId, clusterId)
+        style.addSource(markerSource(sourceId, clusterId, json))
+        addMarkerLayers(style, sourceId, clusterId, above = false, faint = false, slot = SLOT_MARKERS)
+        if (clusterId.isNotEmpty()) addClusterLayer(style, sourceId, clusterId, faint = false, slot = SLOT_MARKERS)
       }
       markerSources.add(sourceId)
+      applyAbove(style, sourceId, clusterId, json, members.any { it.aboveModels })
     }
     for (sourceId in markerSources.toList()) {
       if (sourceId !in wanted) {
         style.layers.filter { it.id.startsWith("$sourceId|") }.forEach { style.removeLayer(it) }
         style.removeSource(sourceId)
         markerSources.remove(sourceId)
+        if (aboveSources.remove(sourceId) != null) hideAbove(sourceId)
       }
     }
     positionCallout()
+    if (hadAbove != hasMarkersAboveModels) onAboveModelsChanged?.invoke()
   }
 
-  private fun addMarkerLayers(style: Style, sourceId: String, clusterId: String) {
+  private fun markerSource(sourceId: String, clusterId: String, json: String): GeoJsonSource {
+    val options = GeoJsonOptions()
+    if (clusterId.isNotEmpty()) options.withCluster(true).withClusterRadius(48).withClusterMaxZoom(18)
+    return GeoJsonSource(sourceId, json, options)
+  }
+
+  /**
+   * A source's `aboveModels` markers: faint layers at the top of this map,
+   * and the same ones to see in the map over the models. A cluster goes over
+   * the models when any marker with its `clusteringId` may.
+   */
+  private fun applyAbove(style: Style, sourceId: String, clusterId: String, json: String, above: Boolean) {
+    val had = aboveSources.containsKey(sourceId)
+    if (above) {
+      val source = AboveSource(clusterId, json)
+      aboveSources[sourceId] = source
+      aboveStyle?.let { showAbove(it, sourceId, source) }
+    }
+    if (above == had) return
+    if (above) {
+      addMarkerLayers(style, sourceId, clusterId, above = true, faint = true, slot = SLOT_ABOVE)
+    } else {
+      aboveSources.remove(sourceId)
+      hideAbove(sourceId)
+      style.layers.filter { it.id.startsWith("$sourceId|above-") }.forEach { style.removeLayer(it) }
+    }
+    if (clusterId.isNotEmpty()) {
+      style.removeLayer("$sourceId|clusters")
+      addClusterLayer(style, sourceId, clusterId, faint = above, slot = if (above) SLOT_ABOVE else SLOT_MARKERS)
+    }
+  }
+
+  /** The layers of a source's markers under the 3D models, or `above` them. Below [slot], or on top. */
+  private fun addMarkerLayers(style: Style, sourceId: String, clusterId: String, above: Boolean, faint: Boolean, slot: String?) {
     val notCluster = Expression.not(Expression.has("point_count"))
     // A layer per placement (required or not) and alignment: flat markers
     // turn and tilt with the map (`icon-rotation-alignment` and
@@ -335,14 +422,14 @@ internal class MapLibreFeatures(
       for (flat in listOf(false, true)) {
         val alignment = if (flat) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT
         val pitch = if (flat) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT
-        val id = "$sourceId|${if (required) "req" else "opt"}${if (flat) "-flat" else ""}"
+        val id = "$sourceId|${if (above) "above-" else ""}${if (required) "req" else "opt"}${if (flat) "-flat" else ""}"
         val layer = SymbolLayer(id, sourceId).withProperties(
           PropertyFactory.iconImage(Expression.get("icon")),
           PropertyFactory.iconOffset(Expression.get("offset")),
           PropertyFactory.iconAllowOverlap(required),
           PropertyFactory.iconIgnorePlacement(required),
           PropertyFactory.symbolSortKey(Expression.get("sort")),
-          PropertyFactory.iconOpacity(Expression.get("opacity")),
+          if (faint) PropertyFactory.iconOpacity(MapLibreAboveModels.FAINT) else PropertyFactory.iconOpacity(Expression.get("opacity")),
           PropertyFactory.iconRotate(Expression.coalesce(Expression.get("rotation"), Expression.literal(0))),
           PropertyFactory.iconRotationAlignment(alignment),
           PropertyFactory.iconPitchAlignment(pitch),
@@ -351,35 +438,56 @@ internal class MapLibreFeatures(
           notCluster,
           Expression.eq(Expression.get("req"), required),
           Expression.eq(Expression.coalesce(Expression.get("flat"), Expression.literal(false)), flat),
+          Expression.eq(Expression.coalesce(Expression.get("above"), Expression.literal(false)), above),
         ))
-        style.addLayerBelow(layer, SLOT_MARKERS)
+        if (slot != null) style.addLayerBelow(layer, slot) else style.addLayer(layer)
       }
-    }
-    if (clusterId.isNotEmpty()) {
-      val clusters = SymbolLayer("$sourceId|clusters", sourceId).withProperties(
-        PropertyFactory.iconImage(Expression.concat(Expression.literal("$CLUSTER_PREFIX$clusterId|"), Expression.toString(Expression.get("point_count")))),
-        PropertyFactory.iconAnchor("bottom"),
-        PropertyFactory.iconAllowOverlap(true),
-        PropertyFactory.iconIgnorePlacement(true),
-      )
-      clusters.setFilter(Expression.has("point_count"))
-      style.addLayerBelow(clusters, SLOT_MARKERS)
     }
   }
 
-  /** Draws cluster balloons on demand (`OnStyleImageMissingListener`). */
-  fun imageMissing(id: String): Boolean {
+  private fun addClusterLayer(style: Style, sourceId: String, clusterId: String, faint: Boolean, slot: String?) {
+    val clusters = SymbolLayer("$sourceId|clusters", sourceId).withProperties(
+      PropertyFactory.iconImage(Expression.concat(Expression.literal("$CLUSTER_PREFIX$clusterId|"), Expression.toString(Expression.get("point_count")))),
+      PropertyFactory.iconAnchor("bottom"),
+      PropertyFactory.iconAllowOverlap(true),
+      PropertyFactory.iconIgnorePlacement(true),
+    )
+    if (faint) clusters.setProperties(PropertyFactory.iconOpacity(MapLibreAboveModels.FAINT))
+    clusters.setFilter(Expression.has("point_count"))
+    if (slot != null) style.addLayerBelow(clusters, slot) else style.addLayer(clusters)
+  }
+
+  /** Draws cluster balloons on demand (`OnStyleImageMissingListener`), into the style that asked. */
+  fun imageMissing(id: String, into: Style? = style): Boolean {
     if (!id.startsWith(CLUSTER_PREFIX)) return false
     val parts = id.split("|")
     if (parts.size < 3) return false
     val bitmap = MarkerBitmaps.cluster(clusterStyles[parts[1]], parts[2].toIntOrNull() ?: 0, density)
     bitmap.density = (density * 160).toInt()
-    style?.addImage(id, bitmap)
+    into?.addImage(id, bitmap)
+    clusterImages.add(id)
     return true
   }
 
   private val markerLayerIds: Array<String>
-    get() = markerSources.flatMap { listOf("$it|req", "$it|opt", "$it|req-flat", "$it|opt-flat") }.toTypedArray()
+    get() = (markerSources.flatMap { listOf("$it|req", "$it|opt", "$it|req-flat", "$it|opt-flat") } +
+      aboveSources.keys.flatMap(::aboveLayerIds)).toTypedArray()
+
+  private fun aboveLayerIds(source: String) =
+    listOf("$source|above-req", "$source|above-opt", "$source|above-req-flat", "$source|above-opt-flat")
+
+  /**
+   * Whether a tap (pixels) is on something drawn over the 3D models: an
+   * `aboveModels` marker, its cluster, or one of [layers]. It then belongs
+   * to that, not to a model under it.
+   */
+  fun isAboveModels(point: PointF, layers: Collection<String>): Boolean {
+    val map = map ?: return false
+    val ids = layers + aboveSources.keys.flatMap { aboveLayerIds(it) + "$it|clusters" }
+    if (ids.isEmpty()) return false
+    val box = RectF(point.x - 6 * density, point.y - 6 * density, point.x + 6 * density, point.y + 6 * density)
+    return map.queryRenderedFeatures(box, *ids.toTypedArray()).isNotEmpty()
+  }
 
   private val clusterLayerIds: Array<String>
     get() = markerSources.filter { it != MARKERS }.map { "$it|clusters" }.toTypedArray()

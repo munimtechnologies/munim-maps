@@ -141,6 +141,15 @@ export interface MapMarker {
    * `flat`.
    */
   flat?: boolean
+  /**
+   * Draw the marker over 3D models, so a place inside or behind a model
+   * keeps its pin and label; it stays at its coordinate and still collides
+   * with the other markers. Taps on it go to the marker, not to the model.
+   * MapLibre (native and GL JS), Mapbox and Cesium; MapKit and Google Maps
+   * cannot put a marker over the 3D layer (use a model with `image` or
+   * `label` there). GL JS markers are always over the models. Default false.
+   */
+  aboveModels?: boolean
 }
 
 /** Shared by polylines, polygons and circles. */
@@ -345,6 +354,7 @@ export function toNativeMarker(marker: MapMarker): NativeMarker {
     animationDuration: duration(marker.animationDuration),
     rotation: finite(marker.rotation),
     flat: marker.flat ?? false,
+    aboveModels: marker.aboveModels ?? false,
   }
 }
 

@@ -11,7 +11,6 @@ final class HybridMapModelLayer: HybridMapModelLayerSpec {
   override init() {
     super.init()
     layer.autoAttach = true
-    layer.onModelPress = { [weak self] id in self?.onModelPress?(id) }
     layer.onAttachChange = { [weak self] attached in self?.onAttachChange?(attached) }
     layer.onError = { [weak self] message in self?.onError?(message) }
   }
@@ -60,7 +59,10 @@ final class HybridMapModelLayer: HybridMapModelLayerSpec {
     didSet { layer.globe = globe }
   }
 
-  var onModelPress: ((_ id: String) -> Void)?
+  /// Handed on as it is: without a listener the models take no taps.
+  var onModelPress: ((_ id: String) -> Void)? {
+    didSet { layer.onModelPress = onModelPress }
+  }
   var onAttachChange: ((_ attached: Bool) -> Void)?
   var onError: ((_ message: String) -> Void)?
 

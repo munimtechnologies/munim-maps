@@ -756,7 +756,7 @@ public final class MunimMapKitView: UIView {
   // MARK: Delegate hooks
 
   fileprivate func handleTap(at point: CGPoint) {
-    if modelLayer.modelHit(at: point) != nil { return } // models have their own event
+    if modelLayer.takesTap(at: point) { return } // models have their own event
     if let onOverlayPress, let hit = features.overlayHit(at: point) {
       onOverlayPress(hit.id, hit.kind, coordinate(for: point))
       return

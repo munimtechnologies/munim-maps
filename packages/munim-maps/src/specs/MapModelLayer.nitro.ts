@@ -127,6 +127,8 @@ export interface NativeMapModel {
   /** "x,y,z;x,y,z": where the effect starts, in the model's metres. Empty for the default. */
   effectOrigins: string
   visible: boolean
+  /** Take taps (`onModelPress`). False lets them reach the markers and the map under the model. */
+  interactive: boolean
 }
 
 export interface MapCoordinate {

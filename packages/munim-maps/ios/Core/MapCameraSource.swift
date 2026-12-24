@@ -29,4 +29,14 @@ public protocol MapCameraSource: AnyObject {
   /// The area on screen, for loading building footprints around the camera
   /// (`buildingOcclusion`). Nil when unknown.
   func visibleRegion() -> MKCoordinateRegion?
+
+  /// Whether the engine hands taps to the layer itself
+  /// (`MunimModelLayer.handleTap(at:)`), after its own markers and gestures
+  /// had their turn. False (the default) lets the layer recognise taps on
+  /// `cameraView`. Only one of the two may, or a tap counts twice.
+  var handlesModelTaps: Bool { get }
+}
+
+public extension MapCameraSource {
+  var handlesModelTaps: Bool { false }
 }

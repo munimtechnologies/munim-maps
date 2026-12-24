@@ -86,10 +86,11 @@ namespace margelo::nitro::munimmaps {
     bool occluder     SWIFT_PRIVATE;
     std::string effectOrigins     SWIFT_PRIVATE;
     bool visible     SWIFT_PRIVATE;
+    bool interactive     SWIFT_PRIVATE;
 
   public:
     NativeMapModel() = default;
-    explicit NativeMapModel(std::string id, double latitude, double longitude, double altitude, MapAltitudeReference altitudeReference, double heading, double scale, std::string uri, MapModelShape shape, double width, double height, double length, std::string color, std::string tintColor, bool emissive, double spinDegreesPerSecond, bool playAnimations, double screenSize, bool groundShadow, std::string imageUri, std::string imageBorderColor, double imageBorderWidth, std::string imageBadge, double liftPoints, std::string label, bool stem, std::string stemColor, MapModelEffect effect, double effectIntensity, std::vector<MotionKeyframe> motion, double motionStart, bool motionLoop, bool occluder, std::string effectOrigins, bool visible): id(id), latitude(latitude), longitude(longitude), altitude(altitude), altitudeReference(altitudeReference), heading(heading), scale(scale), uri(uri), shape(shape), width(width), height(height), length(length), color(color), tintColor(tintColor), emissive(emissive), spinDegreesPerSecond(spinDegreesPerSecond), playAnimations(playAnimations), screenSize(screenSize), groundShadow(groundShadow), imageUri(imageUri), imageBorderColor(imageBorderColor), imageBorderWidth(imageBorderWidth), imageBadge(imageBadge), liftPoints(liftPoints), label(label), stem(stem), stemColor(stemColor), effect(effect), effectIntensity(effectIntensity), motion(motion), motionStart(motionStart), motionLoop(motionLoop), occluder(occluder), effectOrigins(effectOrigins), visible(visible) {}
+    explicit NativeMapModel(std::string id, double latitude, double longitude, double altitude, MapAltitudeReference altitudeReference, double heading, double scale, std::string uri, MapModelShape shape, double width, double height, double length, std::string color, std::string tintColor, bool emissive, double spinDegreesPerSecond, bool playAnimations, double screenSize, bool groundShadow, std::string imageUri, std::string imageBorderColor, double imageBorderWidth, std::string imageBadge, double liftPoints, std::string label, bool stem, std::string stemColor, MapModelEffect effect, double effectIntensity, std::vector<MotionKeyframe> motion, double motionStart, bool motionLoop, bool occluder, std::string effectOrigins, bool visible, bool interactive): id(id), latitude(latitude), longitude(longitude), altitude(altitude), altitudeReference(altitudeReference), heading(heading), scale(scale), uri(uri), shape(shape), width(width), height(height), length(length), color(color), tintColor(tintColor), emissive(emissive), spinDegreesPerSecond(spinDegreesPerSecond), playAnimations(playAnimations), screenSize(screenSize), groundShadow(groundShadow), imageUri(imageUri), imageBorderColor(imageBorderColor), imageBorderWidth(imageBorderWidth), imageBadge(imageBadge), liftPoints(liftPoints), label(label), stem(stem), stemColor(stemColor), effect(effect), effectIntensity(effectIntensity), motion(motion), motionStart(motionStart), motionLoop(motionLoop), occluder(occluder), effectOrigins(effectOrigins), visible(visible), interactive(interactive) {}
 
   public:
     friend bool operator==(const NativeMapModel& lhs, const NativeMapModel& rhs) = default;
@@ -139,7 +140,8 @@ namespace margelo::nitro {
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "motionLoop"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "occluder"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "effectOrigins"))),
-        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "visible")))
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "visible"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "interactive")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::munimmaps::NativeMapModel& arg) {
@@ -179,6 +181,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "occluder"), JSIConverter<bool>::toJSI(runtime, arg.occluder));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "effectOrigins"), JSIConverter<std::string>::toJSI(runtime, arg.effectOrigins));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "visible"), JSIConverter<bool>::toJSI(runtime, arg.visible));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "interactive"), JSIConverter<bool>::toJSI(runtime, arg.interactive));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -224,6 +227,7 @@ namespace margelo::nitro {
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "occluder")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "effectOrigins")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "visible")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "interactive")))) return false;
       return true;
     }
   };

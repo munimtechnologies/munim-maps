@@ -89,10 +89,11 @@ namespace margelo::nitro::munimmaps {
     double animationDuration     SWIFT_PRIVATE;
     double rotation     SWIFT_PRIVATE;
     bool flat     SWIFT_PRIVATE;
+    bool aboveModels     SWIFT_PRIVATE;
 
   public:
     NativeMarker() = default;
-    explicit NativeMarker(std::string id, double latitude, double longitude, std::string title, std::string subtitle, MarkerStyle style, std::string color, std::string glyph, std::string imageUri, double imageSize, std::string borderColor, double borderWidth, std::vector<MarkerBadge> badges, double anchorX, double anchorY, double zIndex, bool draggable, std::string clusteringId, bool calloutEnabled, double opacity, bool visible, double displayPriority, MarkerCollisionMode collisionMode, FeatureVisibility titleVisibility, FeatureVisibility subtitleVisibility, std::string glyphSymbol, std::string selectedGlyphSymbol, std::string glyphColor, bool animatesWhenAdded, NativeCalloutAccessory leftCalloutAccessory, NativeCalloutAccessory rightCalloutAccessory, std::string calloutDetail, double animationDuration, double rotation, bool flat): id(id), latitude(latitude), longitude(longitude), title(title), subtitle(subtitle), style(style), color(color), glyph(glyph), imageUri(imageUri), imageSize(imageSize), borderColor(borderColor), borderWidth(borderWidth), badges(badges), anchorX(anchorX), anchorY(anchorY), zIndex(zIndex), draggable(draggable), clusteringId(clusteringId), calloutEnabled(calloutEnabled), opacity(opacity), visible(visible), displayPriority(displayPriority), collisionMode(collisionMode), titleVisibility(titleVisibility), subtitleVisibility(subtitleVisibility), glyphSymbol(glyphSymbol), selectedGlyphSymbol(selectedGlyphSymbol), glyphColor(glyphColor), animatesWhenAdded(animatesWhenAdded), leftCalloutAccessory(leftCalloutAccessory), rightCalloutAccessory(rightCalloutAccessory), calloutDetail(calloutDetail), animationDuration(animationDuration), rotation(rotation), flat(flat) {}
+    explicit NativeMarker(std::string id, double latitude, double longitude, std::string title, std::string subtitle, MarkerStyle style, std::string color, std::string glyph, std::string imageUri, double imageSize, std::string borderColor, double borderWidth, std::vector<MarkerBadge> badges, double anchorX, double anchorY, double zIndex, bool draggable, std::string clusteringId, bool calloutEnabled, double opacity, bool visible, double displayPriority, MarkerCollisionMode collisionMode, FeatureVisibility titleVisibility, FeatureVisibility subtitleVisibility, std::string glyphSymbol, std::string selectedGlyphSymbol, std::string glyphColor, bool animatesWhenAdded, NativeCalloutAccessory leftCalloutAccessory, NativeCalloutAccessory rightCalloutAccessory, std::string calloutDetail, double animationDuration, double rotation, bool flat, bool aboveModels): id(id), latitude(latitude), longitude(longitude), title(title), subtitle(subtitle), style(style), color(color), glyph(glyph), imageUri(imageUri), imageSize(imageSize), borderColor(borderColor), borderWidth(borderWidth), badges(badges), anchorX(anchorX), anchorY(anchorY), zIndex(zIndex), draggable(draggable), clusteringId(clusteringId), calloutEnabled(calloutEnabled), opacity(opacity), visible(visible), displayPriority(displayPriority), collisionMode(collisionMode), titleVisibility(titleVisibility), subtitleVisibility(subtitleVisibility), glyphSymbol(glyphSymbol), selectedGlyphSymbol(selectedGlyphSymbol), glyphColor(glyphColor), animatesWhenAdded(animatesWhenAdded), leftCalloutAccessory(leftCalloutAccessory), rightCalloutAccessory(rightCalloutAccessory), calloutDetail(calloutDetail), animationDuration(animationDuration), rotation(rotation), flat(flat), aboveModels(aboveModels) {}
 
   public:
     friend bool operator==(const NativeMarker& lhs, const NativeMarker& rhs) = default;
@@ -142,7 +143,8 @@ namespace margelo::nitro {
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "calloutDetail"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "animationDuration"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rotation"))),
-        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flat")))
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flat"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "aboveModels")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::munimmaps::NativeMarker& arg) {
@@ -182,6 +184,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "animationDuration"), JSIConverter<double>::toJSI(runtime, arg.animationDuration));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "rotation"), JSIConverter<double>::toJSI(runtime, arg.rotation));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "flat"), JSIConverter<bool>::toJSI(runtime, arg.flat));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "aboveModels"), JSIConverter<bool>::toJSI(runtime, arg.aboveModels));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -227,6 +230,7 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "animationDuration")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rotation")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "flat")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "aboveModels")))) return false;
       return true;
     }
   };

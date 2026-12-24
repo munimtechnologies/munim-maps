@@ -122,7 +122,10 @@ data class NativeMapModel(
   val effectOrigins: String,
   @DoNotStrip
   @Keep
-  val visible: Boolean
+  val visible: Boolean,
+  @DoNotStrip
+  @Keep
+  val interactive: Boolean
 ) {
   /* primary constructor */
 
@@ -164,6 +167,7 @@ data class NativeMapModel(
       && Objects.deepEquals(this.occluder, other.occluder)
       && Objects.deepEquals(this.effectOrigins, other.effectOrigins)
       && Objects.deepEquals(this.visible, other.visible)
+      && Objects.deepEquals(this.interactive, other.interactive)
   }
 
   override fun hashCode(): Int {
@@ -202,7 +206,8 @@ data class NativeMapModel(
       motionLoop,
       occluder,
       effectOrigins,
-      visible
+      visible,
+      interactive
     ).contentDeepHashCode()
   }
 
@@ -214,8 +219,8 @@ data class NativeMapModel(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, latitude: Double, longitude: Double, altitude: Double, altitudeReference: MapAltitudeReference, heading: Double, scale: Double, uri: String, shape: MapModelShape, width: Double, height: Double, length: Double, color: String, tintColor: String, emissive: Boolean, spinDegreesPerSecond: Double, playAnimations: Boolean, screenSize: Double, groundShadow: Boolean, imageUri: String, imageBorderColor: String, imageBorderWidth: Double, imageBadge: String, liftPoints: Double, label: String, stem: Boolean, stemColor: String, effect: MapModelEffect, effectIntensity: Double, motion: Array<MotionKeyframe>, motionStart: Double, motionLoop: Boolean, occluder: Boolean, effectOrigins: String, visible: Boolean): NativeMapModel {
-      return NativeMapModel(id, latitude, longitude, altitude, altitudeReference, heading, scale, uri, shape, width, height, length, color, tintColor, emissive, spinDegreesPerSecond, playAnimations, screenSize, groundShadow, imageUri, imageBorderColor, imageBorderWidth, imageBadge, liftPoints, label, stem, stemColor, effect, effectIntensity, motion, motionStart, motionLoop, occluder, effectOrigins, visible)
+    private fun fromCpp(id: String, latitude: Double, longitude: Double, altitude: Double, altitudeReference: MapAltitudeReference, heading: Double, scale: Double, uri: String, shape: MapModelShape, width: Double, height: Double, length: Double, color: String, tintColor: String, emissive: Boolean, spinDegreesPerSecond: Double, playAnimations: Boolean, screenSize: Double, groundShadow: Boolean, imageUri: String, imageBorderColor: String, imageBorderWidth: Double, imageBadge: String, liftPoints: Double, label: String, stem: Boolean, stemColor: String, effect: MapModelEffect, effectIntensity: Double, motion: Array<MotionKeyframe>, motionStart: Double, motionLoop: Boolean, occluder: Boolean, effectOrigins: String, visible: Boolean, interactive: Boolean): NativeMapModel {
+      return NativeMapModel(id, latitude, longitude, altitude, altitudeReference, heading, scale, uri, shape, width, height, length, color, tintColor, emissive, spinDegreesPerSecond, playAnimations, screenSize, groundShadow, imageUri, imageBorderColor, imageBorderWidth, imageBadge, liftPoints, label, stem, stemColor, effect, effectIntensity, motion, motionStart, motionLoop, occluder, effectOrigins, visible, interactive)
     }
   }
 }

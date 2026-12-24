@@ -194,8 +194,8 @@ final class MapboxMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults {
 
   private func tapped(_ context: InteractionContext) {
     let point = context.point
-    if modelLayer.modelHit(at: point) != nil { return } // models report their own taps
-    if !nativeModels.native.isEmpty {
+    if modelLayer.takesTap(at: point) { return } // models report their own taps
+    if modelLayer.onModelPress != nil, nativeModels.native.contains(where: \.interactive) {
       nativeModels.hit(at: point) { [weak self] id in
         guard let self else { return }
         if let id {

@@ -37,7 +37,8 @@ enum MarkerViewDefaults {
     zIndex: 0, draggable: false, clusteringId: "", calloutEnabled: false, opacity: 1, visible: true,
     displayPriority: 1000, collisionMode: .rectangle, titleVisibility: .adaptive, subtitleVisibility: .adaptive,
     glyphSymbol: "", selectedGlyphSymbol: "", glyphColor: "", animatesWhenAdded: false,
-    leftCalloutAccessory: accessory, rightCalloutAccessory: accessory, calloutDetail: "", animationDuration: 0, rotation: 0, flat: false)
+    leftCalloutAccessory: accessory, rightCalloutAccessory: accessory, calloutDetail: "", animationDuration: 0, rotation: 0, flat: false,
+    aboveModels: false)
 }
 
 /// Draws the children into the marker's picture when something changed:

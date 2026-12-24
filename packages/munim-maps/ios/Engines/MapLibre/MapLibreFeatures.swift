@@ -12,6 +12,11 @@ final class MapLibreFeatures {
   static let slotUser = "munim-slot-user"
   static let slotShapes = "munim-slot-shapes"
   static let slotMarkers = "munim-slot-markers"
+  /// Over the 3D models, from the bottom: the models themselves
+  /// (`MapLibreModelsLayer`), the app's chosen layers, `aboveModels` markers.
+  static let slotModels = "munim-slot-models"
+  static let slotAboveUser = "munim-slot-above-user"
+  static let slotAbove = "munim-slot-above"
   private static let markersSource = "munim-markers"
   private static let clusterPrefix = "munim-cluster|"
 
@@ -37,6 +42,7 @@ final class MapLibreFeatures {
       if let style { for layer in style.layers where layer.identifier.hasSuffix("|clusters") { style.removeLayer(layer) } }
       clusterImages.removeAll()
       markerSources.removeAll()
+      aboveSources.removeAll()
       apply()
     }
   }
@@ -50,6 +56,11 @@ final class MapLibreFeatures {
   private var images = Set<String>()
   private var clusterImages = Set<String>()
   private var markerSources = Set<String>()
+  /// The marker sources with markers over the 3D models.
+  private var aboveSources = Set<String>()
+  /// `aboveSources` became empty, or no longer is.
+  var onAboveModelsChanged: (() -> Void)?
+  var hasMarkersAboveModels: Bool { !aboveSources.isEmpty }
   private var shapeLayers: [String] = []
   private var shapeSources: [String] = []
   /// Everything about the shapes but polygon and circle geometry; while it
@@ -70,6 +81,7 @@ final class MapLibreFeatures {
     images.removeAll()
     clusterImages.removeAll()
     markerSources.removeAll()
+    aboveSources.removeAll()
     shapeLayers.removeAll()
     shapeSources.removeAll()
     shapeSignature = ""
@@ -85,7 +97,7 @@ final class MapLibreFeatures {
         return (json.last as? [String]) ?? ((json.count == 2 ? json[1] : nil) as? [String])
       }.first
     }
-    for slot in [Self.slotUser, Self.slotShapes, Self.slotMarkers] where style.layer(withIdentifier: slot) == nil {
+    for slot in [Self.slotUser, Self.slotShapes, Self.slotMarkers, Self.slotModels, Self.slotAboveUser, Self.slotAbove] where style.layer(withIdentifier: slot) == nil {
       let layer = MLNBackgroundStyleLayer(identifier: slot)
       layer.isVisible = false
       style.addLayer(layer)
@@ -206,6 +218,7 @@ final class MapLibreFeatures {
       "req": required,
       "rotation": m.rotation,
       "flat": m.flat,
+      "above": m.aboveModels,
     ]
     return feature
   }
@@ -216,6 +229,7 @@ final class MapLibreFeatures {
     var groups = Dictionary(grouping: visible, by: \.clusteringId)
     if groups[""] == nil { groups[""] = [] }
     var wanted = Set<String>()
+    let hadAbove = hasMarkersAboveModels
     for (clusterId, members) in groups {
       let sourceId = clusterId.isEmpty ? Self.markersSource : "\(Self.markersSource)-c-\(clusterId)"
       wanted.insert(sourceId)
@@ -231,26 +245,45 @@ final class MapLibreFeatures {
         }
         let source = MLNShapeSource(identifier: sourceId, shape: shape, options: options)
         style.addSource(source)
-        addMarkerLayers(style, source: source, clusterId: clusterId)
+        addMarkerLayers(style, source: source, clusterId: clusterId, above: false)
       }
       markerSources.insert(sourceId)
+      let above = members.contains(where: \.aboveModels)
+      if above != aboveSources.contains(sourceId), let source = style.source(withIdentifier: sourceId) as? MLNShapeSource {
+        if above {
+          aboveSources.insert(sourceId)
+          addMarkerLayers(style, source: source, clusterId: clusterId, above: true)
+        } else {
+          aboveSources.remove(sourceId)
+          for layer in style.layers where layer.identifier.hasPrefix("\(sourceId)|above-") { style.removeLayer(layer) }
+        }
+        // A cluster goes over the models when any of its markers may.
+        if let clusters = style.layer(withIdentifier: "\(sourceId)|clusters"),
+           let slot = style.layer(withIdentifier: above ? Self.slotAbove : Self.slotMarkers) {
+          style.removeLayer(clusters)
+          style.insertLayer(clusters, below: slot)
+        }
+      }
     }
     for sourceId in markerSources where !wanted.contains(sourceId) {
       for layer in style.layers where layer.identifier.hasPrefix("\(sourceId)|") { style.removeLayer(layer) }
       if let source = style.source(withIdentifier: sourceId) { style.removeSource(source) }
       markerSources.remove(sourceId)
+      aboveSources.remove(sourceId)
     }
     positionCallout()
+    if hadAbove != hasMarkersAboveModels { onAboveModelsChanged?() }
   }
 
-  private func addMarkerLayers(_ style: MLNStyle, source: MLNShapeSource, clusterId: String) {
-    guard let slot = style.layer(withIdentifier: Self.slotMarkers) else { return }
+  /// The layers of a marker source under the 3D models, or `above` them.
+  private func addMarkerLayers(_ style: MLNStyle, source: MLNShapeSource, clusterId: String, above: Bool) {
+    guard let slot = style.layer(withIdentifier: above ? Self.slotAbove : Self.slotMarkers) else { return }
     // A layer per placement (required or not) and alignment: flat markers
     // turn and tilt with the map (`icon-rotation-alignment` and
     // `icon-pitch-alignment` cannot come from the data).
     for required in [false, true] {
       for flat in [false, true] {
-        let id = "\(source.identifier)|\(required ? "req" : "opt")\(flat ? "-flat" : "")"
+        let id = "\(source.identifier)|\(above ? "above-" : "")\(required ? "req" : "opt")\(flat ? "-flat" : "")"
         let layer = MLNSymbolStyleLayer(identifier: id, source: source)
         layer.iconImageName = NSExpression(forKeyPath: "icon")
         layer.iconOffset = NSExpression(mglJSONObject: ["get", "offset"])
@@ -265,11 +298,12 @@ final class MapLibreFeatures {
         layer.predicate = NSPredicate(mglJSONObject: [
           "all", ["!", ["has", "point_count"]], ["==", ["get", "req"], required],
           ["==", ["coalesce", ["get", "flat"], false], flat],
+          ["==", ["coalesce", ["get", "above"], false], above],
         ])
         style.insertLayer(layer, below: slot)
       }
     }
-    if !clusterId.isEmpty {
+    if !clusterId.isEmpty, !above {
       let clusters = MLNSymbolStyleLayer(identifier: "\(source.identifier)|clusters", source: source)
       clusters.iconImageName = NSExpression(mglJSONObject: [
         "concat", "\(Self.clusterPrefix)\(clusterId)|", ["to-string", ["get", "point_count"]],
@@ -296,7 +330,26 @@ final class MapLibreFeatures {
   }
 
   private var markerLayerIds: Set<String> {
-    Set(markerSources.flatMap { ["\($0)|req", "\($0)|opt", "\($0)|req-flat", "\($0)|opt-flat"] })
+    Set(markerSources.flatMap(Self.plainLayers) + aboveSources.flatMap(Self.aboveLayers))
+  }
+
+  private static func plainLayers(_ source: String) -> [String] {
+    ["\(source)|req", "\(source)|opt", "\(source)|req-flat", "\(source)|opt-flat"]
+  }
+
+  private static func aboveLayers(_ source: String) -> [String] {
+    ["\(source)|above-req", "\(source)|above-opt", "\(source)|above-req-flat", "\(source)|above-opt-flat"]
+  }
+
+  /// Whether a tap at `point` is on something drawn over the 3D models: an
+  /// `aboveModels` marker, its cluster, or one of `layers`. It then belongs
+  /// to that, not to a model under it.
+  func isAboveModels(at point: CGPoint, layers: Set<String>) -> Bool {
+    guard let mapView else { return false }
+    let wanted = layers.union(aboveSources.flatMap { Self.aboveLayers($0) + ["\($0)|clusters"] })
+    guard !wanted.isEmpty else { return false }
+    let rect = CGRect(x: point.x - 6, y: point.y - 6, width: 12, height: 12)
+    return !mapView.visibleFeatures(in: rect, styleLayerIdentifiers: wanted).isEmpty
   }
 
   func marker(at point: CGPoint) -> MunimMarker? {

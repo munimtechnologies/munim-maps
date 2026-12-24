@@ -235,6 +235,10 @@ class CesiumMapEngine(context: Context) : MunimMapEngine, MapCameraSource {
 
   private fun handleEvent(name: String, d: JSONObject) {
     val l = listener
+    // The models on the layer over the page take a tap before anything the
+    // page found there but its markers.
+    if ((name == "press" || name == "overlayPress" || name == "mapFeaturePress") && d.has("x") &&
+      modelLayer.handleTap((d.optDouble("x") * density).toFloat(), (d.optDouble("y") * density).toFloat())) return
     fun lat() = d.optDouble("latitude", 0.0)
     fun lon() = d.optDouble("longitude", 0.0)
     fun cam() = MapCamera(lat(), lon(), d.optDouble("distance", 0.0), d.optDouble("pitch", 0.0), d.optDouble("heading", 0.0))
@@ -246,7 +250,7 @@ class CesiumMapEngine(context: Context) : MunimMapEngine, MapCameraSource {
       "press" -> {
         val x = d.optDouble("x")
         val y = d.optDouble("y")
-        if (!modelLayer.handleTap((x * density).toFloat(), (y * density).toFloat())) l?.onPress(MapPressEvent(lat(), lon(), x, y))
+        l?.onPress(MapPressEvent(lat(), lon(), x, y))
       }
       "longPress" -> l?.onLongPress(MapPressEvent(lat(), lon(), d.optDouble("x"), d.optDouble("y")))
       "cameraMove" -> l?.onCameraMove(cam())

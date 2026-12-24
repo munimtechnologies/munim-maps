@@ -207,6 +207,13 @@ export interface MapModel {
     start: number
     loop?: boolean
   }
+  /**
+   * Whether the model takes taps (`onModelPress`). `false` keeps it visible
+   * and lets taps reach the markers, overlays and map under it, for models
+   * that are only decoration. Models take no taps either while there is no
+   * `onModelPress`. Default true.
+   */
+  interactive?: boolean
   /** Default true. */
   visible?: boolean
 }
@@ -298,7 +305,9 @@ export function modelFormatFor(
 
 export function toNativeModel(
   model: MapModel,
-  format: ModelFormat = Platform.OS === 'ios' ? 'usdz' : 'glb'
+  format: ModelFormat = Platform.OS === 'ios' ? 'usdz' : 'glb',
+  /** Whether anything listens for presses; without it no model takes taps. */
+  pressable = true
 ): NativeMapModel {
   const imageUri = resolveUri(model.image)
   const uri = imageUri ? '' : resolveUri(model.source, format)
@@ -349,6 +358,7 @@ export function toNativeModel(
       .map((p) => p.join(','))
       .join(';'),
     visible: model.visible ?? true,
+    interactive: pressable && (model.interactive ?? true),
   }
 }
 
@@ -473,9 +483,13 @@ function useNativePaths(paths: MapPath[] | undefined): NativeMapPath[] {
 
 function useNativeModels(
   models: MapModel[] | undefined,
+  pressable: boolean,
   format: ModelFormat = Platform.OS === 'ios' ? 'usdz' : 'glb'
 ): NativeMapModel[] {
-  return useNativeList(models, (m) => toNativeModel(m, format), [format])
+  return useNativeList(models, (m) => toNativeModel(m, format, pressable), [
+    format,
+    pressable,
+  ])
 }
 
 /**
@@ -564,7 +578,7 @@ export const MapModelLayer = forwardRef<
   MapModelLayerRef,
   MapModelLayerProperties
 >(function MapModelLayerComponent(props, ref) {
-  const models = useNativeModels(props.models)
+  const models = useNativeModels(props.models, props.onModelPress != null)
   const zones = useNativeZones(props.zones)
   const paths = useNativePaths(props.paths)
   const onModelPress = useCallbackProp(props.onModelPress)
@@ -909,6 +923,7 @@ export const MunimMapView = forwardRef<MunimMapViewRef, MunimMapViewProperties>(
     const provider = props.provider ?? defaultProvider()
     const models = useNativeModels(
       props.models,
+      props.onModelPress != null,
       modelFormatFor(
         provider,
         modelRenderingFor(provider, props),

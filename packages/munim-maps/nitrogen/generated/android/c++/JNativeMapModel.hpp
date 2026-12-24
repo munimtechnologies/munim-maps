@@ -110,6 +110,8 @@ namespace margelo::nitro::munimmaps {
       jni::local_ref<jni::JString> effectOrigins = this->getFieldValue(fieldEffectOrigins);
       static const auto fieldVisible = clazz->getField<jboolean>("visible");
       jboolean visible = this->getFieldValue(fieldVisible);
+      static const auto fieldInteractive = clazz->getField<jboolean>("interactive");
+      jboolean interactive = this->getFieldValue(fieldInteractive);
       return NativeMapModel(
         id->toStdString(),
         latitude,
@@ -154,7 +156,8 @@ namespace margelo::nitro::munimmaps {
         static_cast<bool>(motionLoop),
         static_cast<bool>(occluder),
         effectOrigins->toStdString(),
-        static_cast<bool>(visible)
+        static_cast<bool>(visible),
+        static_cast<bool>(interactive)
       );
     }
 
@@ -164,7 +167,7 @@ namespace margelo::nitro::munimmaps {
      */
     [[maybe_unused]]
     static jni::local_ref<JNativeMapModel::javaobject> fromCpp(const NativeMapModel& value) {
-      using JSignature = JNativeMapModel(jni::alias_ref<jni::JString>, double, double, double, jni::alias_ref<JMapAltitudeReference>, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<JMapModelShape>, double, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, double, jboolean, double, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<JMapModelEffect>, double, jni::alias_ref<jni::JArrayClass<JMotionKeyframe>>, double, jboolean, jboolean, jni::alias_ref<jni::JString>, jboolean);
+      using JSignature = JNativeMapModel(jni::alias_ref<jni::JString>, double, double, double, jni::alias_ref<JMapAltitudeReference>, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<JMapModelShape>, double, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, double, jboolean, double, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<jni::JString>, jni::alias_ref<JMapModelEffect>, double, jni::alias_ref<jni::JArrayClass<JMotionKeyframe>>, double, jboolean, jboolean, jni::alias_ref<jni::JString>, jboolean, jboolean);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -212,7 +215,8 @@ namespace margelo::nitro::munimmaps {
         value.motionLoop,
         value.occluder,
         jni::make_jstring(value.effectOrigins),
-        value.visible
+        value.visible,
+        value.interactive
       );
     }
   };

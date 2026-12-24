@@ -52,7 +52,9 @@ final class MapModelHostView: UIView {
 final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
   let hostView: MapModelHostView
 
-  var onModelPress: ((String) -> Void)?
+  /// A tap on the map, in its coordinates. Not for sources that handle taps
+  /// themselves (`MapCameraSource.handlesModelTaps`).
+  var onTap: ((CGPoint) -> Void)?
   var onError: ((String) -> Void)?
   /// Runs at the start of every frame pass, before anything is drawn.
   var beforeFrame: (() -> Void)?
@@ -73,6 +75,21 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
 
   /// The MapKit map, when the source is one.
   var mapView: MKMapView? { (source as? MapKitCameraSource)?.mapView }
+
+  /// Set by an engine that draws the scene inside its own map, below some of
+  /// its layers (`encode(into:size:)` from the map's render pass), instead of
+  /// in this renderer's layer over the map. Called when the scene changed and
+  /// the map has to draw again; camera moves redraw the map by themselves.
+  var requestMapDraw: (() -> Void)? {
+    didSet {
+      guard (requestMapDraw == nil) != (oldValue == nil) else { return }
+      if requestMapDraw != nil { clearDrawable() } else { mapTexture = nil }
+      lastRendered = nil
+      setNeedsRender()
+    }
+  }
+  /// The scene as drawn for the engine's own map (`encode(into:size:)`).
+  private var mapTexture: MTLTexture?
 
   private let metalLayer = CAMetalLayer()
   private let device: MTLDevice?
@@ -220,7 +237,7 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
     detach()
     self.source = source
 
-    if let view = source.cameraView {
+    if !source.handlesModelTaps, let view = source.cameraView {
       let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
       tap.cancelsTouchesInView = false
       tap.delaysTouchesEnded = false
@@ -412,9 +429,12 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
     guard let source, let view = source.cameraView, hostView.window != nil, !hostView.isHidden else { return }
     beforeFrame?()
     // Nothing to draw: skip reading the camera, but clear what was drawn.
-    if entries.isEmpty && zoneEntries.isEmpty && pathEntries.isEmpty {
+    if isEmpty {
       // Nothing to hide, so no need for buildings either.
-      if lastRendered != nil { clearDrawable() }
+      if lastRendered != nil {
+        clearDrawable()
+        requestMapDraw?()
+      }
       return
     }
     guard let snapshot = source.cameraState(previous: lastSnapshot) else { return }
@@ -426,10 +446,75 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
       needsRender = true
     }
 
+    if let requestMapDraw {
+      // The map calls `encode` when it draws, for a moved camera too.
+      if needsRender || snapshot != lastRendered {
+        needsRender = false
+        requestMapDraw()
+      }
+      return
+    }
+
     if !needsRender, snapshot == lastRendered { return }
     needsRender = false
     lastRendered = snapshot
     render(snapshot, mapView: view)
+  }
+
+  private var isEmpty: Bool { entries.isEmpty && zoneEntries.isEmpty && pathEntries.isEmpty }
+
+  /// Draws the scene into a texture of `size` pixels, with the map's own
+  /// command buffer, for an engine that puts it between its map's layers.
+  /// No encoder may be active on `commandBuffer`. The texture holds
+  /// premultiplied, sRGB-encoded colour, like the layer over the map; nil
+  /// when there is nothing to draw.
+  func encode(into commandBuffer: MTLCommandBuffer, size: CGSize) -> MTLTexture? {
+    guard let source, let device, let sceneRenderer, !isEmpty, commandBuffer.device === device,
+          size.width >= 1, size.height >= 1,
+          let snapshot = source.cameraState(previous: lastSnapshot)
+    else { return nil }
+    lastSnapshot = snapshot
+    lastRendered = snapshot
+
+    SCNTransaction.begin()
+    SCNTransaction.disableActions = true
+    updateScene(for: snapshot)
+    SCNTransaction.commit()
+    SCNTransaction.flush()
+
+    ensureTargets(device: device, size: size)
+    let width = Int(size.width)
+    let height = Int(size.height)
+    if mapTexture?.width != width || mapTexture?.height != height {
+      let resolved = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: metalLayer.pixelFormat, width: width, height: height, mipmapped: false)
+      resolved.usage = [.renderTarget, .shaderRead, .pixelFormatView]
+      resolved.storageMode = .private
+      mapTexture = device.makeTexture(descriptor: resolved)
+    }
+    guard let mapTexture, let pass = scenePass(resolvingTo: mapTexture) else { return nil }
+    sceneRenderer.render(
+      atTime: CACurrentMediaTime(),
+      viewport: CGRect(origin: .zero, size: size),
+      commandBuffer: commandBuffer,
+      passDescriptor: pass)
+    return mapTexture
+  }
+
+  /// A pass that draws the scene with 4x multisampling and resolves it.
+  private func scenePass(resolvingTo texture: MTLTexture) -> MTLRenderPassDescriptor? {
+    guard let colorTexture, let depthTexture else { return nil }
+    let pass = MTLRenderPassDescriptor()
+    pass.colorAttachments[0].texture = colorTexture
+    pass.colorAttachments[0].resolveTexture = texture
+    pass.colorAttachments[0].loadAction = .clear
+    pass.colorAttachments[0].storeAction = .multisampleResolve
+    pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+    pass.depthAttachment.texture = depthTexture
+    pass.depthAttachment.loadAction = .clear
+    pass.depthAttachment.storeAction = .dontCare
+    pass.depthAttachment.clearDepth = 1
+    return pass
   }
 
   private func render(_ snapshot: MapCameraState, mapView: UIView) {
@@ -465,20 +550,9 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
       return
     }
     ensureTargets(device: device, size: drawableSize)
-    guard let colorTexture, let depthTexture,
+    guard let pass = scenePass(resolvingTo: drawable.texture),
           let commandBuffer = commandQueue.makeCommandBuffer()
     else { return }
-
-    let pass = MTLRenderPassDescriptor()
-    pass.colorAttachments[0].texture = colorTexture
-    pass.colorAttachments[0].resolveTexture = drawable.texture
-    pass.colorAttachments[0].loadAction = .clear
-    pass.colorAttachments[0].storeAction = .multisampleResolve
-    pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-    pass.depthAttachment.texture = depthTexture
-    pass.depthAttachment.loadAction = .clear
-    pass.depthAttachment.storeAction = .dontCare
-    pass.depthAttachment.clearDepth = 1
 
     sceneRenderer.render(
       atTime: CACurrentMediaTime(),
@@ -574,10 +648,11 @@ final class MapModelRenderer: NSObject, UIGestureRecognizerDelegate {
 
   @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
     guard recognizer.state == .ended, let view = source?.cameraView else { return }
-    if let id = modelHit(at: recognizer.location(in: view)) { onModelPress?(id) }
+    onTap?(recognizer.location(in: view))
   }
 
-  /// The id of the nearest model under `point` (in the map's coordinates).
+  /// The id of the nearest model that takes taps (`MunimModel.interactive`)
+  /// under `point` (in the map's coordinates).
   func modelHit(at point: CGPoint) -> String? {
     guard let snapshot = lastRendered, !modelsRoot.isHidden else { return nil }
     var best: (id: String, depth: Float)?
@@ -718,6 +793,8 @@ private final class Entry {
   private var effectNode: SCNNode?
   private var effectKey = ""
   private var hasEmbeddedAnimations = false
+  /// Bent by a skeleton: SceneKit's ray test sees the unbent mesh.
+  private var isSkinned = false
   private var currentScale: Float = 1
   /// Metres above the ground this frame.
   private var currentAltitude: Double = 0
@@ -915,6 +992,13 @@ private final class Entry {
     contentHeight = max(0.01, extent.y)
     contentRadius = max(0.01, simd_length(extent) / 2)
     contentWidth = max(0.01, max(extent.x, extent.z))
+    isSkinned = false
+    node.enumerateHierarchy { child, stop in
+      if child.skinner != nil {
+        self.isSkinned = true
+        stop.pointee = true
+      }
+    }
     effectKey = ""
     updateEffect()
 
@@ -1089,17 +1173,51 @@ private final class Entry {
     return rect.isNull ? nil : rect.insetBy(dx: -1, dy: -1)
   }
 
-  /// Depth of the model if `point` falls on it.
+  /// A model smaller than this on screen (a radius, in points) is tapped
+  /// anywhere within it: a finger is not more precise.
+  private static let touchRadius: CGFloat = 22
+  /// How far beside a bigger model's mesh a tap still counts, in points.
+  private static let touchSlop: CGFloat = 6
+
+  /// Depth of the model if `point` falls on it: on its mesh, or within a
+  /// finger's reach of a small one.
   func hitTest(_ point: CGPoint, in snapshot: MapCameraState) -> Float? {
-    guard model.visible, !waitingForGround, content != nil else { return nil }
+    guard model.visible, model.interactive, !waitingForGround, let content else { return nil }
     let base = root.simdPosition
     let center = base + root.simdOrientation.act(SIMD3(0, contentHeight * currentScale / 2, 0))
     guard let projected = snapshot.project(center), projected.depth > 0 else { return nil }
     let radius = CGFloat(Float(snapshot.focalLength) * contentRadius * currentScale / projected.depth)
-    let slop = max(radius, 22)
-    let dx = point.x - projected.point.x
-    let dy = point.y - projected.point.y
-    return dx * dx + dy * dy <= slop * slop ? projected.depth : nil
+    let distance = hypot(point.x - projected.point.x, point.y - projected.point.y)
+    // Small models, and pictures (round, and turned to the camera by
+    // SceneKit as it draws).
+    if radius <= Self.touchRadius || !model.imageUri.isEmpty {
+      return distance <= max(radius, Self.touchRadius) ? projected.depth : nil
+    }
+    // The bounding sphere first, which is cheap, then the mesh itself.
+    guard distance <= radius + Self.touchSlop else { return nil }
+    if isSkinned {
+      let box = screenRect(in: snapshot)?.insetBy(dx: -Self.touchSlop, dy: -Self.touchSlop)
+      return box?.contains(point) == true ? projected.depth : nil
+    }
+    let reach = contentRadius * currentScale
+    let slop = Self.touchSlop
+    for offset in [CGPoint.zero, CGPoint(x: slop, y: 0), CGPoint(x: -slop, y: 0), CGPoint(x: 0, y: slop), CGPoint(x: 0, y: -slop)] {
+      let ray = snapshot.ray(through: CGPoint(x: point.x + offset.x, y: point.y + offset.y))
+      // Only the stretch of the ray that can meet the model.
+      let near = max(snapshot.nearPlane, projected.depth - reach * 1.5)
+      let from = content.simdConvertPosition(ray.origin + ray.direction * near, from: nil)
+      let to = content.simdConvertPosition(ray.origin + ray.direction * (projected.depth + reach * 1.5), from: nil)
+      let hits = content.hitTestWithSegment(
+        from: SCNVector3(from), to: SCNVector3(to),
+        options: [
+          SCNHitTestOption.searchMode.rawValue: SCNHitTestSearchMode.closest.rawValue,
+          SCNHitTestOption.backFaceCulling.rawValue: false,
+        ])
+      if let hit = hits.first {
+        return snapshot.project(SIMD3<Float>(hit.worldCoordinates))?.depth ?? projected.depth
+      }
+    }
+    return nil
   }
 }
 

@@ -131,6 +131,12 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
   override val modelLayer = MunimModelLayer(context)
   override val view: View get() = root
   private val features: MapLibreFeatures
+  /** Draws the layers and markers that go over the 3D models. */
+  private val aboveModels: MapLibreAboveModels
+  /** `maplibre.layersAboveModels` that are in the style, moved to its top. */
+  private var layersAboveModels: List<String> = emptyList()
+  /** The new style's markers are being added: the map over the models waits for its layers too. */
+  private var restoringStyle = false
   private val scaleBar = ScaleBarView(context)
   private val trackingButton = TrackingButton(context)
 
@@ -181,7 +187,10 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
       }
     }
     features = MapLibreFeatures(context, root) { listener }
+    aboveModels = MapLibreAboveModels(context) { style, id -> features.imageMissing(id, style) }
+    features.onAboveModelsChanged = { updateAboveModels() }
     root.addView(modelLayer.view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    root.addView(aboveModels.view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     root.addView(scaleBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
       leftMargin = (12 * density).toInt()
       topMargin = (12 * density).toInt()
@@ -224,6 +233,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
       applyInitialCameraIfReady()
       modelLayer.setNeedsRender()
+      map?.let { aboveModels.follow(it) }
     }
     view.addOnDidFailLoadingMapListener { message ->
       listener?.onError("MapLibre: the map failed to load: $message")
@@ -254,6 +264,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     val view = ensureMapView()
     view.onStart()
     view.onResume()
+    aboveModels.start()
   }
 
   private fun stop() {
@@ -261,6 +272,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     started = false
     mapView?.onPause()
     mapView?.onStop()
+    aboveModels.stop()
   }
 
   override fun destroy() {
@@ -271,6 +283,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     destroyed = true
     MapLibreOffline.sinks.remove(eventSink)
     modelLayer.destroy()
+    aboveModels.clear()
     mapView?.onDestroy()
   }
 
@@ -292,19 +305,23 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     }
     map.addOnCameraMoveListener {
       modelLayer.setNeedsRender()
+      aboveModels.follow(map)
       features.positionCallout()
       updateScaleBar()
       getCamera()?.let { listener?.onCameraMove(it) }
     }
     map.addOnCameraIdleListener {
       modelLayer.setNeedsRender()
+      aboveModels.follow(map)
       features.positionCallout()
       updateScaleBar()
       getCamera()?.let { listener?.onCameraChange(it) }
     }
     map.addOnMapClickListener { latLng ->
       val point = map.projection.toScreenLocation(latLng)
-      if (modelLayer.handleTap(point.x, point.y)) return@addOnMapClickListener true
+      if (!features.isAboveModels(point, layersAboveModels) && modelLayer.handleTap(point.x, point.y)) {
+        return@addOnMapClickListener true
+      }
       if (features.handleTap(point)) return@addOnMapClickListener true
       if (features.handleOverlayTap(point, latLng)) return@addOnMapClickListener true
       if (mapFeatureTap(point)) return@addOnMapClickListener true
@@ -404,12 +421,16 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     originalPoiFilters.clear()
     userSources.clear()
     userLayers.clear()
+    layersAboveModels = emptyList()
     applyImagery(style)
     applyRuntimeStyle(style)
     applyBuildings()
     applyPointsOfInterest()
     applyLabelLanguage(style)
+    restoringStyle = true
     features.restore(style)
+    restoringStyle = false
+    applyLayersAboveModels(style)
     if (showsUserLocation) activateLocation()
     modelLayer.setNeedsRender()
     updateScaleBar()
@@ -457,12 +478,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     }
     options.optJSONObject("light")?.let { light -> applyLight(style, light) }
     options.optJSONObject("images")?.let { images ->
-      images.keys().forEach { name ->
-        val value = images.opt(name)
-        val uri = if (value is JSONObject) value.optString("uri") else value.toString()
-        val sdf = (value as? JSONObject)?.optBoolean("sdf") ?: false
-        loadStyleImage(name, uri, sdf)
-      }
+      images.keys().forEach { addStyleImage(images, it, style) }
     }
     val sources = options.optJSONObject("sources")
     sources?.keys()?.forEach { id ->
@@ -487,6 +503,105 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
       } catch (e: Exception) {
         listener?.onError("MapLibre: layer '${json.optString("id")}': ${e.message}")
       }
+    }
+  }
+
+  // MARK: Over the 3D models
+
+  private fun wantedAboveModels(): List<String> = options.optJSONArray("layersAboveModels")
+    ?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty().distinct()
+
+  /** `maplibre.layersAboveModels`: to the top of the style, faint, and drawn in the map over the models. */
+  private fun applyLayersAboveModels(style: Style) {
+    val found = ArrayList<String>()
+    for (id in wantedAboveModels()) {
+      val layer = style.getLayer(id)
+      if (layer == null || id.startsWith("munim-")) {
+        listener?.onError("MapLibre: layersAboveModels: there is no layer '$id' in the style")
+        continue
+      }
+      if (id !in layersAboveModels) {
+        if (!MapLibreAboveModels.fade(layer)) {
+          listener?.onError("MapLibre: layersAboveModels: '$id' is a kind of layer Android cannot draw over models")
+          continue
+        }
+        style.removeLayer(layer)
+        style.addLayerBelow(layer, MapLibreFeatures.SLOT_ABOVE_USER)
+      }
+      found.add(id)
+    }
+    layersAboveModels = found
+    updateAboveModels(reload = true)
+  }
+
+  /** Shows the map over the 3D models while something goes there; [reload] gives it the style again. */
+  private fun updateAboveModels(reload: Boolean = false) {
+    if (restoringStyle) return
+    val map = map ?: return
+    val style = style ?: return
+    if (layersAboveModels.isEmpty() && !features.hasMarkersAboveModels) {
+      features.setAboveStyle(null)
+      aboveModels.clear()
+      return
+    }
+    if (aboveModels.isShown && !reload) return
+    features.setAboveStyle(null)
+    // Chosen layers need the whole style they are from; markers bring all they need.
+    val json = if (layersAboveModels.isEmpty()) MapLibreAboveModels.EMPTY_STYLE else style.json
+    aboveModels.load(json, options.optDouble("pixelRatio", 0.0).toFloat(), map) { above ->
+      if (layersAboveModels.isNotEmpty()) showLayersAboveModels(above)
+      features.setAboveStyle(above)
+    }
+  }
+
+  /** Leaves only `layersAboveModels` of the style, with the sources, images and layers from `maplibre={{…}}` they use. */
+  private fun showLayersAboveModels(style: Style) {
+    val wanted = layersAboveModels
+    val added = (options.optJSONArray("layers") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
+      .filter { it.optString("id") in wanted }
+    style.layers.forEach { if (it.id !in wanted) it.setProperties(PropertyFactory.visibility("none")) }
+    options.optJSONObject("images")?.let { images -> images.keys().forEach { addStyleImage(images, it, style) } }
+    val sources = options.optJSONObject("sources")
+    for (id in added.map { it.optString("source") }.distinct()) {
+      val json = sources?.optJSONObject(id) ?: continue
+      runCatching {
+        if (style.getSource(id) != null) style.removeSource(id)
+        style.addSource(StyleSpec.source(id, json))
+      }
+    }
+    for (json in added) {
+      runCatching {
+        val id = json.getString("id")
+        if (style.getLayer(id) != null) style.removeLayer(id)
+        style.addLayer(StyleSpec.layer(json))
+      }
+    }
+    applyLabelLanguage(style)
+    // Bottom first, as listed.
+    for (id in wanted) {
+      val layer = style.getLayer(id) ?: continue
+      style.removeLayer(layer)
+      style.addLayer(layer)
+    }
+  }
+
+  /** Commands that change what `layersAboveModels` look like, for the map over the models too. */
+  private fun mirrorAboveModels(command: String, args: JSONObject) {
+    val base = style ?: return
+    val layer = args.optString(if (command == "removeLayer") "id" else "layer")
+    when (command) {
+      "addLayer" -> if (args.optString("id") in wantedAboveModels()) applyLayersAboveModels(base)
+      "removeLayer" -> if (layer in layersAboveModels) {
+        layersAboveModels = layersAboveModels - layer
+        aboveModels.style?.removeLayer(layer)
+        updateAboveModels()
+      }
+      "setPaintProperty", "setLayoutProperty", "setFilter", "setLayerZoomRange" -> if (layer in layersAboveModels) {
+        aboveModels.style?.let { runStyleCommand(command, args, it) }
+        base.getLayer(layer)?.let { MapLibreAboveModels.fade(it) }
+      }
+      "addSource", "removeSource", "setGeoJson", "addImage", "removeImage", "setFeatureState", "removeFeatureState" ->
+        if (layersAboveModels.isNotEmpty()) aboveModels.style?.let { runStyleCommand(command, args, it) }
     }
   }
 
@@ -555,11 +670,21 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
     }
   }
 
-  private fun loadStyleImage(name: String, uri: String, sdf: Boolean) {
+  /** One of `maplibre.images`: a URL, or `{ uri, sdf }`. */
+  private fun addStyleImage(images: JSONObject, name: String, style: Style) {
+    val value = images.opt(name)
+    val uri = if (value is JSONObject) value.optString("uri") else value?.toString() ?: return
+    loadStyleImage(name, uri, (value as? JSONObject)?.optBoolean("sdf") ?: false, style)
+  }
+
+  private fun loadStyleImage(name: String, uri: String, sdf: Boolean, into: Style) {
     com.munimmaps.models.ModelAssets.load(context, uri) { result ->
       result.onSuccess { bytes ->
         val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        main.post { if (bitmap != null) style?.addImage(name, bitmap, sdf) }
+        main.post {
+          // The style may have been replaced while the image loaded.
+          if (bitmap != null && (into === style || into === aboveModels.style)) into.addImage(name, bitmap, sdf)
+        }
       }.onFailure { e -> main.post { listener?.onError("MapLibre: image '$name': ${e.message}") } }
     }
   }
@@ -648,8 +773,19 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
       loadStyle(force = previous.opt("satelliteTilesUrl")?.toString() != options.opt("satelliteTilesUrl")?.toString())
     } else {
       style?.let { s ->
-        if (runtimeKey() != appliedRuntimeKey) applyRuntimeStyle(s)
-        if (previous.optString("labelLanguage") != options.optString("labelLanguage")) loadStyle(force = true)
+        val chosen = wantedAboveModels()
+        val runtimeChanged = runtimeKey() != appliedRuntimeKey
+        // A base-style layer that leaves the list gets its place and look back from the style.
+        val restores = layersAboveModels.any { it !in chosen && it !in userLayers }
+        if (restores || previous.optString("labelLanguage") != options.optString("labelLanguage")) {
+          loadStyle(force = true)
+        } else if (runtimeChanged || layersAboveModels.any { it !in chosen }) {
+          layersAboveModels = layersAboveModels.filter { it !in userLayers }
+          applyRuntimeStyle(s)
+          applyLayersAboveModels(s)
+        } else if (previous.opt("layersAboveModels")?.toString() != options.opt("layersAboveModels")?.toString()) {
+          applyLayersAboveModels(s)
+        }
       }
     }
     if (showsUserLocation && previous.optJSONObject("location")?.toString() != options.optJSONObject("location")?.toString()) activateLocation()
@@ -1377,77 +1513,26 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
           loadStyle(force = true)
           ok()
         }
-        "addSource" -> {
-          val id = args.getString("id")
-          style.addSource(StyleSpec.source(id, args.getJSONObject("source")))
-          ok()
-        }
-        "removeSource" -> ok(style.removeSource(args.getString("id")))
-        "setGeoJson" -> {
-          val source = style.getSourceAs<GeoJsonSource>(args.getString("source")) ?: return fail("no GeoJSON source '${args.optString("source")}'")
-          StyleSpec.setGeoJson(source, args.opt("data"))
-          ok()
-        }
         "addLayer" -> {
           val layer = StyleSpec.layer(args)
           StyleSpec.add(style, layer, args.optString("beforeId"), MapLibreFeatures.SLOT_USER)
+          mirrorAboveModels(command, args)
           ok()
         }
-        "removeLayer" -> ok(style.removeLayer(args.getString("id")))
+        "removeLayer" -> {
+          val removed = style.removeLayer(args.getString("id"))
+          mirrorAboveModels(command, args)
+          ok(removed)
+        }
         "moveLayer" -> {
           val layer = style.getLayer(args.getString("id")) ?: return fail("no layer '${args.optString("id")}'")
           style.removeLayer(layer)
           StyleSpec.add(style, layer, args.optString("beforeId"), MapLibreFeatures.SLOT_USER)
           ok()
         }
-        "setPaintProperty", "setLayoutProperty" -> {
-          val layer = style.getLayer(args.getString("layer")) ?: return fail("no layer '${args.optString("layer")}'")
-          StyleSpec.setProperty(layer, args.getString("name"), args.opt("value"), paint = command == "setPaintProperty")
-          ok()
-        }
-        "setFilter" -> {
-          val layer = style.getLayer(args.getString("layer")) ?: return fail("no layer '${args.optString("layer")}'")
-          StyleSpec.setFilter(layer, args.opt("filter"))
-          ok()
-        }
-        "setLayerZoomRange" -> {
-          val layer = style.getLayer(args.getString("layer")) ?: return fail("no layer '${args.optString("layer")}'")
-          layer.minZoom = args.optDouble("minzoom", 0.0).toFloat()
-          layer.maxZoom = args.optDouble("maxzoom", 24.0).toFloat()
-          ok()
-        }
-        "addImage" -> {
-          loadStyleImage(args.getString("name"), args.getString("uri"), args.optBoolean("sdf"))
-          ok()
-        }
-        "removeImage" -> {
-          style.removeImage(args.getString("name"))
-          ok()
-        }
         "setLight" -> {
           applyLight(style, args.optJSONObject("light") ?: JSONObject())
           ok()
-        }
-        "setFeatureState", "getFeatureState", "removeFeatureState" -> {
-          val sourceId = args.getString("source")
-          val sourceLayer = args.optString("sourceLayer").takeIf { it.isNotEmpty() }
-          val id = if (args.has("id")) args.get("id").toString() else null
-          when (val source = style.getSource(sourceId)) {
-            is GeoJsonSource -> when (command) {
-              "setFeatureState" -> ok(source.setFeatureState(id ?: return fail("needs an id"), StyleSpec.gsonObject(args.optJSONObject("state"))))
-              "getFeatureState" -> ok(source.getFeatureState(id ?: return fail("needs an id"))?.let { JSONObject(it.toString()) })
-              else -> ok(if (id == null) source.resetFeatureStates() else if (args.has("key")) source.removeFeatureState(id, args.getString("key")) else source.removeFeatureState(id))
-            }
-            is VectorSource -> {
-              val layer = sourceLayer ?: return fail("vector sources need a sourceLayer")
-              when (command) {
-                "setFeatureState" -> ok(source.setFeatureState(layer, id ?: return fail("needs an id"), StyleSpec.gsonObject(args.optJSONObject("state"))))
-                "getFeatureState" -> ok(source.getFeatureState(layer, id ?: return fail("needs an id"))?.let { JSONObject(it.toString()) })
-                else -> ok(if (id == null) source.resetFeatureStates(layer) else if (args.has("key")) source.removeFeatureState(layer, id, args.getString("key")) else source.removeFeatureState(layer, id))
-              }
-            }
-            else -> fail("'$sourceId' is not a GeoJSON or vector source")
-          }
         }
         "flyTo" -> {
           stopFlight()
@@ -1464,10 +1549,82 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
           initialCamera?.let { setCamera(it, true) }
           ok()
         }
-        else -> fail("unknown command")
+        else -> {
+          val result = runStyleCommand(command, args, style)
+          mirrorAboveModels(command, args)
+          ok(result.getOrThrow())
+        }
       }
     } catch (e: Exception) {
       completion(Result.failure(e))
+    }
+  }
+
+  /**
+   * The commands that only change (or read) a style's sources, layers,
+   * images and feature state, for this map's style or the one over the 3D
+   * models.
+   */
+  private fun runStyleCommand(command: String, args: JSONObject, style: Style): Result<Any?> = runCatching {
+    fun fail(message: String): Nothing = throw IllegalArgumentException("MapLibre $command: $message")
+    fun layer(): Layer = style.getLayer(args.getString("layer")) ?: fail("no layer '${args.optString("layer")}'")
+    when (command) {
+      "addSource" -> {
+        val id = args.getString("id")
+        style.addSource(StyleSpec.source(id, args.getJSONObject("source")))
+        null
+      }
+      "removeSource" -> style.removeSource(args.getString("id"))
+      "setGeoJson" -> {
+        val source = style.getSourceAs<GeoJsonSource>(args.getString("source")) ?: fail("no GeoJSON source '${args.optString("source")}'")
+        StyleSpec.setGeoJson(source, args.opt("data"))
+        null
+      }
+      "setPaintProperty", "setLayoutProperty" -> {
+        StyleSpec.setProperty(layer(), args.getString("name"), args.opt("value"), paint = command == "setPaintProperty")
+        null
+      }
+      "setFilter" -> {
+        StyleSpec.setFilter(layer(), args.opt("filter"))
+        null
+      }
+      "setLayerZoomRange" -> {
+        val layer = layer()
+        layer.minZoom = args.optDouble("minzoom", 0.0).toFloat()
+        layer.maxZoom = args.optDouble("maxzoom", 24.0).toFloat()
+        null
+      }
+      "addImage" -> {
+        loadStyleImage(args.getString("name"), args.getString("uri"), args.optBoolean("sdf"), style)
+        null
+      }
+      "removeImage" -> {
+        style.removeImage(args.getString("name"))
+        null
+      }
+      "setFeatureState", "getFeatureState", "removeFeatureState" -> {
+        val sourceId = args.getString("source")
+        val id = if (args.has("id")) args.get("id").toString() else null
+        fun needed(): String = id ?: fail("needs an id")
+        fun state() = StyleSpec.gsonObject(args.optJSONObject("state"))
+        when (val source = style.getSource(sourceId)) {
+          is GeoJsonSource -> when (command) {
+            "setFeatureState" -> source.setFeatureState(needed(), state())
+            "getFeatureState" -> source.getFeatureState(needed())?.let { JSONObject(it.toString()) }
+            else -> if (id == null) source.resetFeatureStates() else if (args.has("key")) source.removeFeatureState(id, args.getString("key")) else source.removeFeatureState(id)
+          }
+          is VectorSource -> {
+            val layer = args.optString("sourceLayer").ifEmpty { fail("vector sources need a sourceLayer") }
+            when (command) {
+              "setFeatureState" -> source.setFeatureState(layer, needed(), state())
+              "getFeatureState" -> source.getFeatureState(layer, needed())?.let { JSONObject(it.toString()) }
+              else -> if (id == null) source.resetFeatureStates(layer) else if (args.has("key")) source.removeFeatureState(layer, id, args.getString("key")) else source.removeFeatureState(layer, id)
+            }
+          }
+          else -> fail("'$sourceId' is not a GeoJSON or vector source")
+        }
+      }
+      else -> fail("unknown command")
     }
   }
 

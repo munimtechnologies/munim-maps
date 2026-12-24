@@ -958,7 +958,7 @@ extension GoogleMapEngine: GMSMapViewDelegate {
 
   public func mapView(_ mapView: GMSMapView, didTapAt coordinate: CLLocationCoordinate2D) {
     let point = mapView.projection.point(for: coordinate)
-    if modelLayer.modelHit(at: point) != nil { return }  // models have their own event
+    if modelLayer.takesTap(at: point) { return }  // models have their own event
     if let id = selectedMarkerId {
       selectedMarkerId = nil
       mapView.selectedMarker = nil
