@@ -225,9 +225,9 @@
     })
   })
 
-  // MapLibre Native's offline packs and connectivity switch: GL JS has neither.
+  // MapLibre Native's own cache and connectivity switch (offline packs are in offline.js).
   const nativeOnly = 'is MapLibre Native only (renderer "native"); GL JS keeps tiles in the WebView HTTP cache'
-  for (const name of ['offlineCreatePack', 'offlineListPacks', 'offlineResumePack', 'offlineSuspendPack', 'offlineDeletePack', 'offlineInvalidatePack', 'offlineSetAmbientCacheSize', 'offlineClearAmbientCache', 'offlineInvalidateAmbientCache', 'offlineResetDatabase', 'offlineMergeDatabase', 'setConnected']) {
+  for (const name of ['offlineSetAmbientCacheSize', 'offlineClearAmbientCache', 'offlineInvalidateAmbientCache', 'offlineMergeDatabase', 'setConnected']) {
     M.method(name, () => {
       throw new Error(`${name} ${nativeOnly}`)
     })

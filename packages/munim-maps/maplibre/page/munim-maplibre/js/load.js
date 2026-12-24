@@ -24,6 +24,8 @@ try {
   // main.js reports it when this fails too.
   await script('maplibre-gl/maplibre-gl.js').catch(() => {})
 }
-for (const name of ['core', 'map', 'camera', 'shape-tween', 'screen-clusters', 'features', 'models', 'controls', 'commands', 'main']) {
+for (const name of ['core', 'map', 'camera', 'shape-tween', 'screen-clusters', 'features', 'models', 'controls', 'commands', 'offline', 'main']) {
+  // The map's first requests may be for files of an offline pack.
+  if (name === 'main') await window.munimMapLibre.offlineReady
   await script(`js/${name}.js`)
 }

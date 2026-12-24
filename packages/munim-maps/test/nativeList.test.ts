@@ -99,3 +99,12 @@ test('5000 markers re-rendered unchanged send nothing', () => {
   assert.equal(sentBefore, runs)
   assert.equal(sentAfter, 1)
 })
+
+test('aboveModels is off unless asked for', () => {
+  const marker = { id: 'a', coordinate: { latitude: 1, longitude: 2 } }
+  assert.equal(toNativeMarker(marker).aboveModels, false)
+  assert.equal(
+    toNativeMarker({ ...marker, aboveModels: true }).aboveModels,
+    true
+  )
+})
