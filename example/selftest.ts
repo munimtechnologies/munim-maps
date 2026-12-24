@@ -363,6 +363,10 @@ export async function runSelfTest(
       ? { count: items.length, first: items[0]?.name }
       : false
   })
+  await parity('pointsOfInterest finds ATMs (a category MapKit writes in capitals)', async () => {
+    const items = await pointsOfInterest({ center: WILLIS_TOWER, radius: 600, categories: ['atm'] })
+    return items.length > 0 && items.every((i) => i.category === 'MKPOICategoryATM') ? { count: items.length } : false
+  })
   await parity('directions Willis Tower to Navy Pier', async () => {
     const routes = await directions({ from: WILLIS_TOWER, to: NAVY_PIER, transportType: 'automobile', alternates: true })
     const best = routes[0]
@@ -381,7 +385,10 @@ export async function runSelfTest(
   })
   await parity('reverseGeocode finds Chicago', async () => {
     const items = await reverseGeocode(WILLIS_TOWER)
-    return items[0]?.address.city === 'Chicago' ? items[0].address.formatted : false
+    const address = items[0]?.address
+    return address?.city === 'Chicago' && address.cityWithContext.startsWith('Chicago') && address.fullAddress.length > 0
+      ? { formatted: address.formatted, cityWithContext: address.cityWithContext, lines: address.fullAddress.split('\n').length }
+      : false
   })
   await parity('mapItem by identifier', async () => {
     if (!firstPlace?.identifier) return { skipped: 'search returned no identifier (iOS < 18)' }

@@ -454,13 +454,24 @@ export function MapLibreWebScreen(props: { topInset: number; autoChecks: boolean
       const path = await ml.snapshot({ width: 300, height: 200, camera: { ...LOOP, distance: 5000 }, styleUrl: 'https://tiles.openfreemap.org/styles/positron' })
       return path.endsWith('.png') ? path.split('/').pop()! : fail(path)
     })
-    await check('offline packs say they are MapLibre Native only', async () => {
-      try {
-        await ml.offlineListPacks()
-        return fail('resolved')
-      } catch (error) {
-        return /Native only/.test(String(error)) ? 'rejected with the reason' : fail(String(error))
+    await check('offline pack: create, complete, delete', async () => {
+      const { id } = await ml.offlineCreatePack({
+        name: 'loop-test',
+        bounds: { south: 41.88, west: -87.63, north: 41.884, east: -87.625 },
+        minZoom: 13,
+        maxZoom: 14,
+      })
+      const find = async () => (await ml.offlineListPacks()).find((p) => p.id === id)
+      let pack = await find()
+      for (let i = 0; i < 120 && pack?.state === 'active'; i++) {
+        await wait(500)
+        pack = await find()
       }
+      await ml.offlineDeletePack(id)
+      const gone = !(await find())
+      return pack?.isComplete && gone
+        ? `${pack.completedResources} files, ${pack.completedTiles} tiles, ${Math.round(pack.completedBytes / 1024)} kB`
+        : fail(JSON.stringify(pack))
     })
     await check('addressForCoordinate (Nominatim)', async () => {
       const a = await map.addressForCoordinate(LOOP)

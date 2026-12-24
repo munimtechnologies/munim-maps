@@ -471,7 +471,7 @@ public struct MunimMarker: Sendable, Equatable {
   /// Lies on the map: turns (and tilts, where the engine can) with it.
   public var flat = false
   /// Draw the marker over 3D models instead of being covered by them
-  /// (MapLibre, Mapbox and Cesium; MapKit and Google Maps ignore it).
+  /// (MapLibre Native; Cesium and GL JS always do, the others ignore it).
   public var aboveModels = false
 
   public var coordinate: CLLocationCoordinate2D {

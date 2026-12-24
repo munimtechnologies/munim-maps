@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- `interactive` on models (#6): `false` keeps a decorative model visible and lets taps reach the markers, overlays and map under it, on every engine and in `MapModelLayer`. Without an `onModelPress` no model takes taps at all, so `onPress` fires over models again. Swift: `MunimModel.interactive`, `MunimModelLayer.takesTap(at:)` / `handleTap(at:)`.
+- `aboveModels` on markers and `MarkerView`, and `maplibre.layersAboveModels` for symbol layers (your own or the style's) (#7): MapLibre draws them over 3D models, at their place on the map and with its own collisions. On iOS the models are then drawn inside MapLibre's layer stack, in the same frame; on Android a second, see-through map over the models draws the chosen layers. `layersAboveModels` works in MapLibre GL JS too; there and on Cesium markers are always over the models. MapKit, Google Maps and Mapbox do not have it.
+- Offline packs for MapLibre's GL JS renderer, with MapLibre Native's commands and events (`offlineCreatePack`, `offlineProgress`…): style, TileJSON, sprites, glyphs and tiles of a region, kept in the app and used without a network.
+- MapKit: every point-of-interest category by name and in TypeScript (`PointOfInterestCategoryName`), with the eleven of iOS 27: `airportTerminal`, `restArea`, `scenicView`, `visitorCenter`, `rangerStation`, `picnicArea`, `ticketOffice`, `informationBooth`, `automotiveDealership`, `motorbikeDealership`, `commercialVehicleDealership`.
+- `fullAddress` (several lines) and `cityWithContext` (`Cupertino, CA`) on addresses; on iOS 26 and later they, the city and the country come from `MKAddress` and `MKAddressRepresentations`.
+
+### Changed
+
+- A tap on a model has to be on the model. It used to count anywhere in a circle around its bounding box, which for a tall building is mostly empty street; now it is tested against the mesh (6 points beside it still count) on MapKit, Google Maps, MapLibre and MapLibre GL JS, and models smaller than a finger are tapped within 22 points as before. Android reads the triangles of GLB files for this; compressed or skinned ones use their bounding box.
+- MapLibre's web renderer runs MapLibre GL JS 6.23.1 (was 5.24.1) with three.js 0.188.0. GL JS 6 comes as ES modules only; apps that bundle it (`maplibre: { bundledWeb: true }`) should install `maplibre-gl@6.23.1` and `three@0.188.0`, and ones still on GL JS 5 keep working, with a warning.
+- CesiumJS 1.148.1 (was 1.147.0). It and GL JS 6 are written in ES2022: iOS 16.4 or an Android System WebView of version 94 is the least they need.
+- Engine SDKs on Android: MapLibre 13.8.1, Mapbox 11.37.1. MapLibre Native 7 on iOS works, as do 6.30 and later. Google's Maps 3D SDK for Android stays at 0.2.2: 16.0 is built with a Kotlin that React Native 0.88 cannot read.
+- Dependencies: React Native 0.88.2, Expo SDK 58.1.5 and React 19.3.0 in the example.
+
+### Fixed
+
+- iOS: a tap on a model fired `onModelPress` twice on MapLibre, Cesium and MapLibre GL JS; the 3D layer and the engine both reported it (#6).
+- The categories `atm`, `evCharger` and `rvPark` matched nothing: MapKit writes them `ATM`, `EVCharger` and `RVPark`.
+- Android, MapLibre: new `clusterStyles` now change the balloons already on the map.
+
 ## [0.9.1] - 2026-12-06
 
 ### Fixed

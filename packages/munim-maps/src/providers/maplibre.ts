@@ -11,7 +11,7 @@
  * in a style JSON. See docs/providers.md for the full checklist.
  *
  * Two renderers draw the `maplibre` provider: MapLibre Native (the SDK) and
- * MapLibre GL JS 5 in a WebView, which adds what Native does not have: the
+ * MapLibre GL JS 6 in a WebView, which adds what Native does not have: the
  * globe, 3D terrain, sky and atmosphere. `renderer: 'auto'` (default) uses
  * Native unless the map asks for one of those (`resolveMapLibreRenderer`).
  */
