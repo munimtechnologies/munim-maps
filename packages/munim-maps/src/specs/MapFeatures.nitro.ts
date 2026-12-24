@@ -297,6 +297,10 @@ export interface MapAddress {
   formatted: string
   /** iOS 26 `MKAddress.shortAddress`, or the street and city. */
   shortAddress: string
+  /** The whole address on several lines, as on an envelope (iOS 26 `MKAddress.fullAddress`); elsewhere `formatted`. */
+  fullAddress: string
+  /** The city with what tells it apart, such as `Cupertino, CA` (iOS 26 `cityWithContext`); elsewhere the city and region. */
+  cityWithContext: string
 }
 
 /** A place from Apple Maps: a point of interest, an address or a feature. */

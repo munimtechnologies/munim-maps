@@ -48,10 +48,12 @@ namespace margelo::nitro::munimmaps {
     std::string countryCode     SWIFT_PRIVATE;
     std::string formatted     SWIFT_PRIVATE;
     std::string shortAddress     SWIFT_PRIVATE;
+    std::string fullAddress     SWIFT_PRIVATE;
+    std::string cityWithContext     SWIFT_PRIVATE;
 
   public:
     MapAddress() = default;
-    explicit MapAddress(std::string name, std::string street, std::string city, std::string region, std::string postalCode, std::string country, std::string countryCode, std::string formatted, std::string shortAddress): name(name), street(street), city(city), region(region), postalCode(postalCode), country(country), countryCode(countryCode), formatted(formatted), shortAddress(shortAddress) {}
+    explicit MapAddress(std::string name, std::string street, std::string city, std::string region, std::string postalCode, std::string country, std::string countryCode, std::string formatted, std::string shortAddress, std::string fullAddress, std::string cityWithContext): name(name), street(street), city(city), region(region), postalCode(postalCode), country(country), countryCode(countryCode), formatted(formatted), shortAddress(shortAddress), fullAddress(fullAddress), cityWithContext(cityWithContext) {}
 
   public:
     friend bool operator==(const MapAddress& lhs, const MapAddress& rhs) = default;
@@ -75,7 +77,9 @@ namespace margelo::nitro {
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "country"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "countryCode"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "formatted"))),
-        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "shortAddress")))
+        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "shortAddress"))),
+        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "fullAddress"))),
+        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cityWithContext")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::munimmaps::MapAddress& arg) {
@@ -89,6 +93,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "countryCode"), JSIConverter<std::string>::toJSI(runtime, arg.countryCode));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "formatted"), JSIConverter<std::string>::toJSI(runtime, arg.formatted));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "shortAddress"), JSIConverter<std::string>::toJSI(runtime, arg.shortAddress));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "fullAddress"), JSIConverter<std::string>::toJSI(runtime, arg.fullAddress));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "cityWithContext"), JSIConverter<std::string>::toJSI(runtime, arg.cityWithContext));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -108,6 +114,8 @@ namespace margelo::nitro {
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "countryCode")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "formatted")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "shortAddress")))) return false;
+      if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "fullAddress")))) return false;
+      if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "cityWithContext")))) return false;
       return true;
     }
   };

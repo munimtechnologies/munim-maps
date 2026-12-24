@@ -61,6 +61,7 @@ import com.munimmaps.engine.MunimMapEngine
 import com.munimmaps.engine.MunimMapEngineFactory
 import com.munimmaps.engine.MunimMapEngineListener
 import com.munimmaps.engine.MunimMapsConfiguration
+import com.munimmaps.engine.mapAddress
 import com.munimmaps.models.MunimModelLayer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -652,7 +653,7 @@ class CesiumMapEngine(context: Context) : MunimMapEngine, MapCameraSource {
           ?: error("No address here")
         val street = listOfNotNull(a.subThoroughfare, a.thoroughfare).joinToString(" ")
         val formatted = (0..a.maxAddressLineIndex).mapNotNull { a.getAddressLine(it) }.joinToString(", ")
-        MapAddress(a.featureName ?: "", street, a.locality ?: "", a.adminArea ?: "", a.postalCode ?: "",
+        mapAddress(a.featureName ?: "", street, a.locality ?: "", a.adminArea ?: "", a.postalCode ?: "",
           a.countryName ?: "", a.countryCode ?: "", formatted, listOfNotNull(street.ifEmpty { null }, a.locality).joinToString(", "))
       }
       main.post { completion(result) }

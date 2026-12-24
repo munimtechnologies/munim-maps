@@ -124,7 +124,7 @@ extension NativeClusterStyle {
 
 extension MapAddress {
   static let empty = MapAddress(name: "", street: "", city: "", region: "", postalCode: "", country: "",
-                                countryCode: "", formatted: "", shortAddress: "")
+                                countryCode: "", formatted: "", shortAddress: "", fullAddress: "", cityWithContext: "")
 }
 
 extension MapItem {
@@ -162,16 +162,32 @@ func mapItemAddress(_ item: MKMapItem) -> MapAddress {
     .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
     .joined(separator: ", ")
   var short = [street, p.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+  var full = formatted
+  var city = p.locality ?? ""
+  var cityWithContext = [city, p.administrativeArea ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+  var country = p.country ?? ""
+  var countryCode = p.isoCountryCode ?? ""
   #if compiler(>=6.2)
-  if #available(iOS 26.0, *), let address = item.address {
-    formatted = address.fullAddress.replacingOccurrences(of: "\n", with: ", ")
-    if let value = address.shortAddress { short = value }
+  if #available(iOS 26.0, *) {
+    if let address = item.address {
+      full = address.fullAddress
+      formatted = address.fullAddress.replacingOccurrences(of: "\n", with: ", ")
+      if let value = address.shortAddress { short = value }
+    }
+    // Written for the device's language and region, which the placemark's parts are not always.
+    if let parts = item.addressRepresentations {
+      if let line = parts.fullAddress(includingRegion: true, singleLine: true) { formatted = line }
+      if let value = parts.cityName { city = value }
+      if let value = parts.cityWithContext { cityWithContext = value }
+      if let value = parts.regionName { country = value }
+      if let value = parts.region?.identifier { countryCode = value }
+    }
   }
   #endif
   return MapAddress(
-    name: item.name ?? p.name ?? "", street: street, city: p.locality ?? "", region: p.administrativeArea ?? "",
-    postalCode: p.postalCode ?? "", country: p.country ?? "", countryCode: p.isoCountryCode ?? "",
-    formatted: formatted, shortAddress: short)
+    name: item.name ?? p.name ?? "", street: street, city: city, region: p.administrativeArea ?? "",
+    postalCode: p.postalCode ?? "", country: country, countryCode: countryCode,
+    formatted: formatted, shortAddress: short, fullAddress: full, cityWithContext: cityWithContext)
 }
 
 extension NativePolyline {

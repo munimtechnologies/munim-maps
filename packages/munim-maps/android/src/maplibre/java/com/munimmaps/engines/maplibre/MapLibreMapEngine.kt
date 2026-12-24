@@ -47,6 +47,7 @@ import com.munimmaps.engine.MunimMapEngine
 import com.munimmaps.engine.MunimMapEngineFactory
 import com.munimmaps.engine.MunimMapEngineListener
 import com.munimmaps.engine.MunimMapsConfiguration
+import com.munimmaps.engine.mapAddress
 import com.munimmaps.models.MunimModelLayer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1437,7 +1438,7 @@ class MapLibreMapEngine(private val context: Context) : MunimMapEngine, MapCamer
         val a = json.optJSONObject("address") ?: JSONObject()
         val street = listOf(a.optString("house_number"), a.optString("road")).filter { it.isNotEmpty() }.joinToString(" ")
         val city = a.optString("city").ifEmpty { a.optString("town").ifEmpty { a.optString("village") } }
-        MapAddress(json.optString("name"), street, city, a.optString("state"), a.optString("postcode"), a.optString("country"),
+        mapAddress(json.optString("name"), street, city, a.optString("state"), a.optString("postcode"), a.optString("country"),
           a.optString("country_code").uppercase(), json.optString("display_name"), listOf(street, city).filter { it.isNotEmpty() }.joinToString(", "))
       }
       main.post { completion(result) }

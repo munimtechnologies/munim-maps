@@ -44,7 +44,13 @@ data class MapAddress(
   val formatted: String,
   @DoNotStrip
   @Keep
-  val shortAddress: String
+  val shortAddress: String,
+  @DoNotStrip
+  @Keep
+  val fullAddress: String,
+  @DoNotStrip
+  @Keep
+  val cityWithContext: String
 ) {
   /* primary constructor */
 
@@ -60,6 +66,8 @@ data class MapAddress(
       && Objects.deepEquals(this.countryCode, other.countryCode)
       && Objects.deepEquals(this.formatted, other.formatted)
       && Objects.deepEquals(this.shortAddress, other.shortAddress)
+      && Objects.deepEquals(this.fullAddress, other.fullAddress)
+      && Objects.deepEquals(this.cityWithContext, other.cityWithContext)
   }
 
   override fun hashCode(): Int {
@@ -72,7 +80,9 @@ data class MapAddress(
       country,
       countryCode,
       formatted,
-      shortAddress
+      shortAddress,
+      fullAddress,
+      cityWithContext
     ).contentDeepHashCode()
   }
 
@@ -84,8 +94,8 @@ data class MapAddress(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(name: String, street: String, city: String, region: String, postalCode: String, country: String, countryCode: String, formatted: String, shortAddress: String): MapAddress {
-      return MapAddress(name, street, city, region, postalCode, country, countryCode, formatted, shortAddress)
+    private fun fromCpp(name: String, street: String, city: String, region: String, postalCode: String, country: String, countryCode: String, formatted: String, shortAddress: String, fullAddress: String, cityWithContext: String): MapAddress {
+      return MapAddress(name, street, city, region, postalCode, country, countryCode, formatted, shortAddress, fullAddress, cityWithContext)
     }
   }
 }

@@ -406,7 +406,8 @@ final class HybridMunimMapView: HybridMunimMapViewSpec {
           promise.resolve(withResult: MapAddress(
             name: a.name, street: a.street, city: a.city, region: a.region, postalCode: a.postalCode,
             country: a.country, countryCode: a.countryCode, formatted: a.formatted,
-            shortAddress: [a.street, a.city].filter { !$0.isEmpty }.joined(separator: ", ")))
+            shortAddress: [a.street, a.city].filter { !$0.isEmpty }.joined(separator: ", "),
+            fullAddress: a.formatted, cityWithContext: [a.city, a.region].filter { !$0.isEmpty }.joined(separator: ", ")))
         case .failure(let error):
           promise.reject(withError: error)
         }
