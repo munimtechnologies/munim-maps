@@ -36,6 +36,9 @@
   "overrides": {
     "@semantic-release/npm": {
       "npm": "npm:@semantic-release/error@4.0.0"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.22"
     }
   }
 }
