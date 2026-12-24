@@ -71,6 +71,11 @@ internal class ModelRenderer(
     private const val CHANNEL_OCCLUDERS = 1
     private const val CHANNEL_MODELS = 2
     private const val CHANNEL_ON_TOP = 3
+
+    /** A model smaller than this on screen (a radius, in points) is tapped anywhere within it. */
+    private const val TOUCH_RADIUS = 22
+    /** How far beside a bigger model's mesh a tap still counts, in points. */
+    private const val TOUCH_SLOP = 6
   }
 
   private val engine = Engine.create()
@@ -560,6 +565,9 @@ internal class ModelRenderer(
     private var hi = floatArrayOf(0.5f, 1f, 0.5f)
     /** Moves a glTF file so its base is centred on the origin. */
     private var assetOffset = floatArrayOf(0f, 0f, 0f)
+    /** The content's triangles for taps: a shape's, or a file's once read. Null: its bounding box. */
+    private var hitMesh: HitMesh? = null
+    private var hitMeshUri = ""
     private val contentHeight get() = max(0.01f, hi[1] - lo[1])
     private val contentWidth get() = max(0.01f, max(hi[0] - lo[0], hi[2] - lo[2]))
     private val contentRadius: Float
@@ -613,6 +621,7 @@ internal class ModelRenderer(
       } else if (previous.tintColor != next.tintColor) {
         asset?.let { if (next.tintColor.isEmpty()) loadContent() else applyTint(it) }
       }
+      loadHitMesh()
       updateEffect()
       if (force || previous.label != next.label) {
         label?.destroy(scene)
@@ -679,6 +688,8 @@ internal class ModelRenderer(
       asset = null
       assetInScene = false
       animationCount = 0
+      hitMesh = null
+      hitMeshUri = ""
       mesh?.destroy(scene)
       mesh = null
       picture?.destroy(scene)
@@ -722,6 +733,7 @@ internal class ModelRenderer(
           mesh = MeshPart(engine, data, material, lit = !m.occluder,
             channel = if (m.occluder) CHANNEL_OCCLUDERS else CHANNEL_MODELS, priority = if (m.occluder) 0 else 4)
           data.bounds()?.let { (l, h) -> setBounds(l, h) }
+          hitMesh = HitMesh.of(data)
         }
         installed()
         return
@@ -765,8 +777,19 @@ internal class ModelRenderer(
             }
           }
           applyTint(loaded)
+          loadHitMesh()
           installed()
         }
+      }
+    }
+
+    /** Reads the file's triangles once the model is shown and takes taps. */
+    private fun loadHitMesh() {
+      val uri = model.uri
+      if (asset == null || !model.interactive || uri == hitMeshUri) return
+      hitMeshUri = uri
+      ModelAssets.loadHitMesh(context, uri) { mesh ->
+        if (!destroyed && asset != null && hitMeshUri == uri) hitMesh = mesh
       }
     }
 
@@ -971,15 +994,43 @@ internal class ModelRenderer(
       label.setTransform(frame.billboard(center, size))
     }
 
-    /** Depth of the model if the pixel falls on it. */
+    /** Depth of the model if the pixel falls on it: on its mesh, or within a finger's reach of a small one. */
     fun hitTest(x: Double, y: Double, state: MapCameraState): Double? {
-      if (!model.visible || waitingForGround || !hasContent || !placed) return null
+      if (!model.visible || !model.interactive || waitingForGround || !hasContent || !placed) return null
       val h = contentHeight * scale / 2
       val center = doubleArrayOf(base[0] + up[0] * h, base[1] + up[1] * h, base[2] + up[2] * h)
       val projected = state.project(center) ?: return null
       val radius = state.focalLength * contentRadius * scale / projected[2]
-      val slop = max(radius, 22 * state.pixelRatio)
-      return if (hypot(x - projected[0], y - projected[1]) <= slop) projected[2] else null
+      val distance = hypot(x - projected[0], y - projected[1])
+      val touch = TOUCH_RADIUS * state.pixelRatio
+      // Small models, and pictures (round, and always facing the camera).
+      if (radius <= touch || picture != null) return if (distance <= max(radius, touch)) projected[2] else null
+      // The bounding sphere first, which is cheap, then the mesh itself.
+      val slop = TOUCH_SLOP * state.pixelRatio
+      if (distance > radius + slop) return null
+      return rayDepth(x, y, state)
+        ?: rayDepth(x + slop, y, state) ?: rayDepth(x - slop, y, state)
+        ?: rayDepth(x, y + slop, state) ?: rayDepth(x, y - slop, state)
+    }
+
+    /** Depth at which the ray through a pixel meets the content, or null when it misses. */
+    private fun rayDepth(x: Double, y: Double, state: MapCameraState): Double? {
+      if (scale <= 0) return null
+      val eye = state.position
+      // One unit of depth long, so lengths along it are depths.
+      val ray = state.ray(x, y)
+      // Into model space: `body` is a rotation and one scale, so its inverse is its transpose over the scale squared.
+      val from = DoubleArray(3) { eye[it] - body[12 + it] }
+      fun toModel(v: DoubleArray) = DoubleArray(3) { c ->
+        (body[c * 4] * v[0] + body[c * 4 + 1] * v[1] + body[c * 4 + 2] * v[2]) / (scale * scale)
+      }
+      val origin = toModel(from)
+      val direction = toModel(ray)
+      val mesh = hitMesh ?: return HitMesh.intersectBox(lo, hi, origin, direction)
+      if (asset == null) return mesh.intersect(origin, direction)
+      // Files are drawn turned half a turn and moved onto their base (see `place`).
+      val o = doubleArrayOf(-origin[0] - assetOffset[0], origin[1] - assetOffset[1], -origin[2] - assetOffset[2])
+      return mesh.intersect(o, doubleArrayOf(-direction[0], direction[1], -direction[2]))
     }
 
     /** Whether the model's bounding box is on screen this frame. */

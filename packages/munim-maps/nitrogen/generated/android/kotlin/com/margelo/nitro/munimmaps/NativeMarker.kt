@@ -122,7 +122,10 @@ data class NativeMarker(
   val rotation: Double,
   @DoNotStrip
   @Keep
-  val flat: Boolean
+  val flat: Boolean,
+  @DoNotStrip
+  @Keep
+  val aboveModels: Boolean
 ) {
   /* primary constructor */
 
@@ -164,6 +167,7 @@ data class NativeMarker(
       && Objects.deepEquals(this.animationDuration, other.animationDuration)
       && Objects.deepEquals(this.rotation, other.rotation)
       && Objects.deepEquals(this.flat, other.flat)
+      && Objects.deepEquals(this.aboveModels, other.aboveModels)
   }
 
   override fun hashCode(): Int {
@@ -202,7 +206,8 @@ data class NativeMarker(
       calloutDetail,
       animationDuration,
       rotation,
-      flat
+      flat,
+      aboveModels
     ).contentDeepHashCode()
   }
 
@@ -214,8 +219,8 @@ data class NativeMarker(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, latitude: Double, longitude: Double, title: String, subtitle: String, style: MarkerStyle, color: String, glyph: String, imageUri: String, imageSize: Double, borderColor: String, borderWidth: Double, badges: Array<MarkerBadge>, anchorX: Double, anchorY: Double, zIndex: Double, draggable: Boolean, clusteringId: String, calloutEnabled: Boolean, opacity: Double, visible: Boolean, displayPriority: Double, collisionMode: MarkerCollisionMode, titleVisibility: FeatureVisibility, subtitleVisibility: FeatureVisibility, glyphSymbol: String, selectedGlyphSymbol: String, glyphColor: String, animatesWhenAdded: Boolean, leftCalloutAccessory: NativeCalloutAccessory, rightCalloutAccessory: NativeCalloutAccessory, calloutDetail: String, animationDuration: Double, rotation: Double, flat: Boolean): NativeMarker {
-      return NativeMarker(id, latitude, longitude, title, subtitle, style, color, glyph, imageUri, imageSize, borderColor, borderWidth, badges, anchorX, anchorY, zIndex, draggable, clusteringId, calloutEnabled, opacity, visible, displayPriority, collisionMode, titleVisibility, subtitleVisibility, glyphSymbol, selectedGlyphSymbol, glyphColor, animatesWhenAdded, leftCalloutAccessory, rightCalloutAccessory, calloutDetail, animationDuration, rotation, flat)
+    private fun fromCpp(id: String, latitude: Double, longitude: Double, title: String, subtitle: String, style: MarkerStyle, color: String, glyph: String, imageUri: String, imageSize: Double, borderColor: String, borderWidth: Double, badges: Array<MarkerBadge>, anchorX: Double, anchorY: Double, zIndex: Double, draggable: Boolean, clusteringId: String, calloutEnabled: Boolean, opacity: Double, visible: Boolean, displayPriority: Double, collisionMode: MarkerCollisionMode, titleVisibility: FeatureVisibility, subtitleVisibility: FeatureVisibility, glyphSymbol: String, selectedGlyphSymbol: String, glyphColor: String, animatesWhenAdded: Boolean, leftCalloutAccessory: NativeCalloutAccessory, rightCalloutAccessory: NativeCalloutAccessory, calloutDetail: String, animationDuration: Double, rotation: Double, flat: Boolean, aboveModels: Boolean): NativeMarker {
+      return NativeMarker(id, latitude, longitude, title, subtitle, style, color, glyph, imageUri, imageSize, borderColor, borderWidth, badges, anchorX, anchorY, zIndex, draggable, clusteringId, calloutEnabled, opacity, visible, displayPriority, collisionMode, titleVisibility, subtitleVisibility, glyphSymbol, selectedGlyphSymbol, glyphColor, animatesWhenAdded, leftCalloutAccessory, rightCalloutAccessory, calloutDetail, animationDuration, rotation, flat, aboveModels)
     }
   }
 }

@@ -245,6 +245,23 @@ public struct MapCameraState: Equatable {
     return SIMD3(Float(simd_dot(d, center.east)), Float(simd_dot(d, center.up)), Float(-simd_dot(d, center.north)))
   }
 
+  /// The ray through a point on screen: the camera's position, and a
+  /// direction whose length is one unit of depth.
+  func ray(through point: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>) {
+    let camera = cameraTransform
+    let origin = SIMD3(camera.columns.3.x, camera.columns.3.y, camera.columns.3.z)
+    let ndc = SIMD2(
+      Float(point.x / max(1, mapSize.width)) * 2 - 1,
+      1 - Float(point.y / max(1, mapSize.height)) * 2)
+    // Anywhere along the ray does; 1 m in front of the camera is inside every
+    // projection once w is divided out.
+    let clip = projection * SIMD4<Float>(0, 0, -1, 1)
+    let eye = projection.inverse * SIMD4(ndc.x, ndc.y, clip.z / clip.w, 1)
+    let local = SIMD3(eye.x, eye.y, eye.z) / eye.w
+    let world = camera * SIMD4(local / max(1e-6, -local.z), 0)
+    return (origin, SIMD3(world.x, world.y, world.z))
+  }
+
   /// Screen point (in the map's own coordinates) of a scene position, and
   /// its depth along the view direction. Nil when behind the camera.
   public func project(_ position: SIMD3<Float>) -> (point: CGPoint, depth: Float)? {

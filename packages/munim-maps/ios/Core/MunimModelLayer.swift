@@ -1,4 +1,5 @@
 import MapKit
+import Metal
 import UIKit
 
 /// Draws 3D models, zones and paths over an `MKMapView` you already have,
@@ -123,7 +124,7 @@ public final class MunimModelLayer: NSObject {
     super.init()
     hostView.onWindowChange = { [weak self] in self?.windowChanged() }
     hostView.onLayout = { [weak self] in self?.renderer.setNeedsRender() }
-    renderer.onModelPress = { [weak self] id in self?.onModelPress?(id) }
+    renderer.onTap = { [weak self] point in self?.handleTap(at: point) }
     renderer.onError = { [weak self] message in self?.onError?(message) }
   }
 
@@ -171,9 +172,37 @@ public final class MunimModelLayer: NSObject {
     renderer.measureAlignment()
   }
 
-  /// The id of the model under `point`, in the map's coordinates.
+  /// The id of the nearest model under `point` that takes taps
+  /// (`MunimModel.interactive`), in the map's coordinates.
   public func modelHit(at point: CGPoint) -> String? {
     renderer.modelHit(at: point)
+  }
+
+  /// Whether a tap at `point` belongs to a model: one that takes taps is
+  /// there, and something listens (`onModelPress`).
+  public func takesTap(at point: CGPoint) -> Bool {
+    onModelPress != nil && modelHit(at: point) != nil
+  }
+
+  /// Handles a tap: true, after one `onModelPress`, when it hit a model.
+  @discardableResult
+  public func handleTap(at point: CGPoint) -> Bool {
+    guard let onModelPress, let id = modelHit(at: point) else { return false }
+    onModelPress(id)
+    return true
+  }
+
+  // MARK: Inside an engine's map
+
+  /// See `MapModelRenderer.requestMapDraw`.
+  var requestMapDraw: (() -> Void)? {
+    get { renderer.requestMapDraw }
+    set { renderer.requestMapDraw = newValue }
+  }
+
+  /// See `MapModelRenderer.encode(into:size:)`.
+  func encode(into commandBuffer: MTLCommandBuffer, size: CGSize) -> MTLTexture? {
+    renderer.encode(into: commandBuffer, size: size)
   }
 
   func setNeedsRender() {

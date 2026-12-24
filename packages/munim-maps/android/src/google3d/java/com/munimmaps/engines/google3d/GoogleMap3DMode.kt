@@ -315,7 +315,7 @@ class GoogleMap3DMode(
       val orientation = model.orientation ?: orientation(m.heading)
       model.remove()
       val added = map.addModel(ModelOptions(m.id, position, url, altitudeMode(m), Vector3D(s, s, s), orientation))
-      added.setClickListener { host.modelPressed(m.id) }
+      if (m.interactive) added.setClickListener { host.modelPressed(m.id) }
       nativeModels[m.id] = key to added
       lastScales[m.id] = s
     }
@@ -354,13 +354,14 @@ class GoogleMap3DMode(
       host.error("Google 3D draws glTF models only; built-in shapes, pictures and labels need the 2D map with the munim overlay")
     }
     for ((id, m) in wanted) {
-      val key = "${m.uri}|${m.latitude}|${m.longitude}|${m.altitude}|${m.heading}|${m.scale}|${m.screenSize}|${m.altitudeReference}"
+      val key = "${m.uri}|${m.latitude}|${m.longitude}|${m.altitude}|${m.heading}|${m.scale}|${m.screenSize}|${m.altitudeReference}|${m.interactive}"
       val existing = nativeModels[id]
       if (existing != null && existing.first == key) continue
       if (existing != null && existing.second.url == modelUrls[m.uri]) {
         val s = scale(m)
         if (lastScales[id]?.let { kotlin.math.abs(s / max(it, 1e-9) - 1) < 1e-6 } == true &&
-          existing.second.altitudeMode == altitudeMode(m)) {
+          existing.second.altitudeMode == altitudeMode(m) &&
+          existing.first.endsWith("|${m.interactive}")) {
           existing.second.position = position(m, m.latitude, m.longitude, m.altitude)
           existing.second.orientation = orientation(m.heading)
           nativeModels[id] = key to existing.second
@@ -370,7 +371,7 @@ class GoogleMap3DMode(
         lastScales[id] = s
         val model = map.addModel(ModelOptions(id, position(m, m.latitude, m.longitude, m.altitude), existing.second.url,
           altitudeMode(m), Vector3D(s, s, s), orientation(m.heading)))
-        model.setClickListener { host.modelPressed(id) }
+        if (m.interactive) model.setClickListener { host.modelPressed(id) }
         nativeModels[id] = key to model
         continue
       }
@@ -382,7 +383,7 @@ class GoogleMap3DMode(
         lastScales[id] = s
         val model = map.addModel(ModelOptions(id, position(m, m.latitude, m.longitude, m.altitude), url,
           altitudeMode(m), Vector3D(s, s, s), orientation(m.heading)))
-        model.setClickListener { host.modelPressed(id) }
+        if (m.interactive) model.setClickListener { host.modelPressed(id) }
         nativeModels[id] = key to model
       }
     }

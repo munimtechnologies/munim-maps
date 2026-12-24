@@ -143,6 +143,8 @@ export interface NativeMarker {
   rotation: number
   /** Lie on the map: turn (and tilt, where the engine can) with it. */
   flat: boolean
+  /** Draw over 3D models instead of being covered by them. */
+  aboveModels: boolean
 }
 
 export type LineCap = 'round' | 'butt' | 'square'

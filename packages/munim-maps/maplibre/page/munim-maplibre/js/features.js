@@ -998,6 +998,8 @@
       kind: PLACE_KINDS[hit.layer['source-layer']],
       category: String(p.class || p.subclass || ''),
       id: hit.id != null ? String(hit.id) : `${hit.layer.id}:${name}`,
+      x: point.x,
+      y: point.y,
     })
     return true
   }
@@ -1022,7 +1024,7 @@
     if (M.state.overlayPress) {
       const hit = M.overlayAt(point)
       if (hit) {
-        M.emit('overlayPress', { id: hit.id, kind: hit.kind, latitude: e.lngLat.lat, longitude: e.lngLat.lng })
+        M.emit('overlayPress', { id: hit.id, kind: hit.kind, latitude: e.lngLat.lat, longitude: e.lngLat.lng, x: point.x, y: point.y })
         return
       }
     }

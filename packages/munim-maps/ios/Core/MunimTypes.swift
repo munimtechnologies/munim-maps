@@ -133,6 +133,9 @@ public struct MunimModel: Sendable {
   /// height is looked up with `MunimTerrain` and taken off. A model above
   /// sea level stays hidden until its terrain tile has loaded.
   public var altitudeReference: MunimAltitudeReference = .ground
+  /// Whether the model takes taps (`onModelPress`). False keeps it visible
+  /// and lets taps reach the markers and the map under it.
+  public var interactive: Bool = true
   public var visible: Bool
 
   public init(
@@ -467,6 +470,9 @@ public struct MunimMarker: Sendable, Equatable {
   public var rotation: Double = 0
   /// Lies on the map: turns (and tilts, where the engine can) with it.
   public var flat = false
+  /// Draw the marker over 3D models instead of being covered by them
+  /// (MapLibre, Mapbox and Cesium; MapKit and Google Maps ignore it).
+  public var aboveModels = false
 
   public var coordinate: CLLocationCoordinate2D {
     get { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }

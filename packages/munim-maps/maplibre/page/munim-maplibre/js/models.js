@@ -1110,6 +1110,7 @@
       const top = toScreen(mat.apply(matrix, 0, isPicture(spec) ? 0 : item.height * scale, 0))
       item.screen = { anchor, top, mpp, radiusPx: (item.radius * scale) / mpp, centerPx: toScreen(mat.apply(matrix, 0, item.center * scale, 0)) }
       item.frame = { lng: p.longitude, lat: p.latitude, z, ground }
+      item.matrix = matrix
       // Stems from the ground up to floating models.
       if (spec.stem && z - ground > 0.5 && anchor) {
         const g = toScreen(mat.apply(matrix, 0, ground - z, 0))
@@ -1293,13 +1294,35 @@
 
   // MARK: Taps and measuring
 
-  /** The id of the nearest model under a point (CSS pixels), as the other engines' hit test. */
+  // A model smaller than this on screen (a radius, CSS pixels) is tapped
+  // anywhere within it; beside a bigger one's mesh a tap still counts this
+  // far away. As on the other engines.
+  const TOUCH_RADIUS = 22
+  const TOUCH_SLOP = 6
+
+  /** Whether the ray through a point (CSS pixels) meets a model's mesh, where it was last drawn. */
+  function rayHits(item, x, y) {
+    if (!item.matrix || !frame) return false
+    const inverse = mat.invert(item.matrix)
+    const nx = (x / frame.width) * 2 - 1
+    const ny = 1 - (y / frame.height) * 2
+    const at = (z) => {
+      const p = mat.apply(inverse, nx, ny, z)
+      return new THREE.Vector3(p[0] / p[3], p[1] / p[3], p[2] / p[3])
+    }
+    const from = at(-1)
+    const direction = at(0.5).sub(from).normalize()
+    if (![direction.x, direction.y, direction.z].every(Number.isFinite)) return false
+    return new THREE.Raycaster(from, direction).intersectObject(item.body, true).length > 0
+  }
+
+  /** The id of the nearest model under a point (CSS pixels) that takes taps, as the other engines' hit test. */
   M.modelHit = function (point) {
     let best
     let bestDistance = Infinity
     for (const item of items.values()) {
       const s = item.screen
-      if (!s || !s.anchor || item.spec.visible === false || item.depthOnly) continue
+      if (!s || !s.anchor || item.spec.visible === false || item.depthOnly || item.spec.interactive === false) continue
       if (s.rect) {
         const r = s.rect
         if (point.x >= r.x - 6 && point.x <= r.x + r.w + 6 && point.y >= r.y - 6 && point.y <= r.y + r.h + 6) {
@@ -1313,10 +1336,20 @@
       }
       const c = s.centerPx || s.anchor
       const d = Math.hypot(point.x - c.x, point.y - c.y)
-      if (d <= Math.max(8, s.radiusPx) + 22 && d < bestDistance) {
-        best = item.spec.id
-        bestDistance = d
+      if (d >= bestDistance) continue
+      if (s.radiusPx <= TOUCH_RADIUS ? d > TOUCH_RADIUS : d > s.radiusPx + TOUCH_SLOP) continue
+      if (s.radiusPx > TOUCH_RADIUS) {
+        const rays = [
+          [0, 0],
+          [TOUCH_SLOP, 0],
+          [-TOUCH_SLOP, 0],
+          [0, TOUCH_SLOP],
+          [0, -TOUCH_SLOP],
+        ]
+        if (!rays.some(([dx, dy]) => rayHits(item, point.x + dx, point.y + dy))) continue
       }
+      best = item.spec.id
+      bestDistance = d
     }
     return best
   }

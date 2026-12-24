@@ -439,15 +439,15 @@ final class MapboxNativeModels {
     let box = CGRect(x: point.x - 8, y: point.y - 8, width: 16, height: 16)
     _ = engine.mapboxMap.queryRenderedFeatures(
       with: box, options: RenderedQueryOptions(layerIds: Self.layerIds + animatedLayerIds, filter: nil)
-    ) { result in
-      guard case .success(let features) = result, let first = features.first else { return completion(nil) }
-      if case .string(let id)? = first.queriedFeature.feature.properties?["id"] {
-        completion(id)
-      } else if case .string(let id)? = first.queriedFeature.feature.identifier {
-        completion(id)
-      } else {
-        completion(nil)
+    ) { [weak self] result in
+      guard case .success(let features) = result else { return completion(nil) }
+      let ids = features.compactMap { found -> String? in
+        if case .string(let id)? = found.queriedFeature.feature.properties?["id"] { return id }
+        if case .string(let id)? = found.queriedFeature.feature.identifier { return id }
+        return nil
       }
+      // The topmost that takes taps (`interactive`).
+      completion(ids.first { id in self?.native.contains { $0.id == id && $0.interactive } == true })
     }
   }
 }

@@ -18,14 +18,14 @@ public extension NativeMapModel {
   /**
    * Create a new instance of `NativeMapModel`.
    */
-  init(id: String, latitude: Double, longitude: Double, altitude: Double, altitudeReference: MapAltitudeReference, heading: Double, scale: Double, uri: String, shape: MapModelShape, width: Double, height: Double, length: Double, color: String, tintColor: String, emissive: Bool, spinDegreesPerSecond: Double, playAnimations: Bool, screenSize: Double, groundShadow: Bool, imageUri: String, imageBorderColor: String, imageBorderWidth: Double, imageBadge: String, liftPoints: Double, label: String, stem: Bool, stemColor: String, effect: MapModelEffect, effectIntensity: Double, motion: [MotionKeyframe], motionStart: Double, motionLoop: Bool, occluder: Bool, effectOrigins: String, visible: Bool) {
+  init(id: String, latitude: Double, longitude: Double, altitude: Double, altitudeReference: MapAltitudeReference, heading: Double, scale: Double, uri: String, shape: MapModelShape, width: Double, height: Double, length: Double, color: String, tintColor: String, emissive: Bool, spinDegreesPerSecond: Double, playAnimations: Bool, screenSize: Double, groundShadow: Bool, imageUri: String, imageBorderColor: String, imageBorderWidth: Double, imageBadge: String, liftPoints: Double, label: String, stem: Bool, stemColor: String, effect: MapModelEffect, effectIntensity: Double, motion: [MotionKeyframe], motionStart: Double, motionLoop: Bool, occluder: Bool, effectOrigins: String, visible: Bool, interactive: Bool) {
     self.init(std.string(id), latitude, longitude, altitude, altitudeReference, heading, scale, std.string(uri), shape, width, height, length, std.string(color), std.string(tintColor), emissive, spinDegreesPerSecond, playAnimations, screenSize, groundShadow, std.string(imageUri), std.string(imageBorderColor), imageBorderWidth, std.string(imageBadge), liftPoints, std.string(label), stem, std.string(stemColor), effect, effectIntensity, { () -> bridge.std__vector_MotionKeyframe_ in
       var __vector = bridge.create_std__vector_MotionKeyframe_(motion.count)
       for __item in motion {
         __vector.push_back(__item)
       }
       return __vector
-    }(), motionStart, motionLoop, occluder, std.string(effectOrigins), visible)
+    }(), motionStart, motionLoop, occluder, std.string(effectOrigins), visible, interactive)
   }
 
   @inline(__always)
@@ -201,6 +201,11 @@ public extension NativeMapModel {
   @inline(__always)
   var visible: Bool {
     return self.__visible
+  }
+  
+  @inline(__always)
+  var interactive: Bool {
+    return self.__interactive
   }
 }
 

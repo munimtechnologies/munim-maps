@@ -78,7 +78,7 @@ class HybridMunimMapView(private val context: ThemedReactContext) : HybridMunimM
     layer.followsTerrain = followTerrain
     layer.lighting = lighting
     layer.maxCameraDistance = maxCameraDistance
-    layer.onModelPress = { id -> onModelPress?.invoke(id) }
+    layer.onModelPress = onModelPress
     layer.onError = { message -> onError?.invoke(message) }
     e.modelLayerDidChange()
     e.setModels(models)
@@ -221,7 +221,9 @@ class HybridMunimMapView(private val context: ThemedReactContext) : HybridMunimM
 
   // Event props
 
+  /** Handed on as it is: without a listener the models take no taps. */
   override var onModelPress: ((id: String) -> Unit)? = null
+    set(value) { field = value; engine?.modelLayer?.onModelPress = value }
   override var onCameraChange: ((camera: MapCamera) -> Unit)? = null
   override var onCameraMove: ((camera: MapCamera) -> Unit)? = null
   override var onMapReady: (() -> Unit)? = null

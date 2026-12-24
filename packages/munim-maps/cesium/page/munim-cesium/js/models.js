@@ -647,6 +647,12 @@
 
   M.modelRuntime = (id) => models.get(id)
 
+  /** False for a model with `interactive: false`: taps look through it. */
+  M.modelTakesTaps = (id) => {
+    const rt = models.get(id)
+    return !rt || rt.spec.interactive !== false
+  }
+
   M.viewerHooks.push((viewer) => {
     viewer.scene.preRender.addEventListener(() => {
       const now = Date.now() / 1000

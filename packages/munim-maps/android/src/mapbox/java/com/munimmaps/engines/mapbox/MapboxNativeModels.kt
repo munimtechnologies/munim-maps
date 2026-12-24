@@ -92,8 +92,10 @@ internal class MapboxNativeModels(private val engine: MapboxMapEngine) {
     for (layer in listOf(GROUND_LAYER, SEA_LAYER, ANIMATED_LAYER, ANIMATED_SEA_LAYER)) {
       interactions += engine.map.addInteraction(ClickInteraction.layer(layer) { feature, _ ->
         val id = feature.properties.optString("id", "").ifEmpty { feature.originalFeature.id() ?: "" }
-        if (id.isEmpty()) return@layer false
-        engine.modelLayer.onModelPress?.invoke(id)
+        // Without a listener, or with `interactive: false`, the tap goes on to what is under the model.
+        val listener = engine.modelLayer.onModelPress
+        if (id.isEmpty() || listener == null || native.none { it.id == id && it.interactive }) return@layer false
+        listener(id)
         true
       })
     }

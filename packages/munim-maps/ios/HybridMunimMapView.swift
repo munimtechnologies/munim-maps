@@ -20,7 +20,7 @@ final class HybridMunimMapView: HybridMunimMapViewSpec {
   /// Sends the engine's events to JavaScript.
   private func wire(_ engine: MunimMapEngine) {
     engine.onError = { [weak self] message in self?.onError?(message) }
-    engine.modelLayer.onModelPress = { [weak self] id in self?.onModelPress?(id) }
+    engine.modelLayer.onModelPress = onModelPress
     engine.onMapReady = { [weak self] in self?.onMapReady?() }
     engine.onCameraChange = { [weak self] camera in self?.onCameraChange?(camera.nitro) }
     engine.onCameraMove = { [weak self] camera in self?.onCameraMove?(camera.nitro) }
@@ -267,7 +267,10 @@ final class HybridMunimMapView: HybridMunimMapViewSpec {
 
   // MARK: Events
 
-  var onModelPress: ((_ id: String) -> Void)?
+  /// Handed on as it is: without a listener the models take no taps.
+  var onModelPress: ((_ id: String) -> Void)? {
+    didSet { map.modelLayer.onModelPress = onModelPress }
+  }
   var onCameraChange: ((_ camera: MapCamera) -> Void)?
   var onCameraMove: ((_ camera: MapCamera) -> Void)?
   var onMapReady: (() -> Void)?

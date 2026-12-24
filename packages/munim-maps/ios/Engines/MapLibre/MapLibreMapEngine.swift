@@ -35,6 +35,9 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
   private var userLayers: [String] = []
   private var appliedRuntimeKey = ""
   private var originalPoiPredicates: [String: NSPredicate?] = [:]
+  /// `maplibre.layersAboveModels` moved over the 3D models, each with the
+  /// layer it was under before.
+  private var layersAboveModels: [(id: String, next: String?)] = []
   private var options: [String: Any] = [:]
 
   // MARK: Events
@@ -118,6 +121,7 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
   private func wireFeatures() {
     features.mapView = mapView
     features.onError = { [weak self] in self?.onError?($0) }
+    features.onAboveModelsChanged = { [weak self] in self?.updateModelsLayer() }
     features.onMarkerPress = { [weak self] in self?.onMarkerPress?($0) }
     features.onMarkerDeselect = { [weak self] in self?.onMarkerDeselect?($0) }
     features.onCalloutPress = { [weak self] in self?.onCalloutPress?($0) }
@@ -156,8 +160,8 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
 
   @objc private func tapped(_ gesture: UITapGestureRecognizer) {
     let point = gesture.location(in: mapView)
-    if let id = modelLayer.modelHit(at: point) {
-      modelLayer.onModelPress?(id)
+    if modelLayer.takesTap(at: point), !features.isAboveModels(at: point, layers: Set(layersAboveModels.map(\.id))) {
+      modelLayer.handleTap(at: point)
       return
     }
     if features.handleTap(at: point) { return }
@@ -306,12 +310,14 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
     originalPoiPredicates.removeAll()
     userSources.removeAll()
     userLayers.removeAll()
+    layersAboveModels.removeAll()
     applyImagery(style)
     applyRuntimeStyle(style)
     applyBuildings()
     applyPointsOfInterest()
     applyLabelLanguage(style)
     features.restore(style)
+    applyLayersAboveModels(style)
     if let placement = options["placementTransitions"] as? Bool { style.performsPlacementTransitions = placement }
     modelLayer.setNeedsRender()
     event("styleLoaded", ["style": loadedStyleKey])
@@ -347,6 +353,54 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
         style.addLayer(layer)
       }
       for l in style.layers where l is MLNFillStyleLayer || l is MLNFillExtrusionStyleLayer { l.isVisible = false }
+    }
+  }
+
+  // MARK: Layers over the 3D models
+
+  /// `maplibre.layersAboveModels`: moves those layers over the models, and
+  /// the ones no longer listed back to where they were.
+  private func applyLayersAboveModels(_ style: MLNStyle) {
+    let wanted = options["layersAboveModels"] as? [String] ?? []
+    if wanted != layersAboveModels.map(\.id) {
+      for moved in layersAboveModels.reversed() {
+        guard let layer = style.layer(withIdentifier: moved.id) else { continue }
+        style.removeLayer(layer)
+        MapLibreStyleSpec.add(layer, to: style, below: moved.next, fallback: MapLibreFeatures.slotUser)
+      }
+      layersAboveModels.removeAll()
+      for id in wanted where !layersAboveModels.contains(where: { $0.id == id }) {
+        let layers = style.layers
+        guard !id.hasPrefix("munim-"), let index = layers.firstIndex(where: { $0.identifier == id }) else {
+          onError?("MapLibre: layersAboveModels: there is no layer '\(id)' in the style")
+          continue
+        }
+        let next = index + 1 < layers.count ? layers[index + 1].identifier : nil
+        style.removeLayer(layers[index])
+        MapLibreStyleSpec.add(layers[index], to: style, below: MapLibreFeatures.slotAboveUser, fallback: nil)
+        layersAboveModels.append((id, next))
+      }
+    }
+    updateModelsLayer()
+  }
+
+  /// The 3D models are drawn inside the map, under the layers and markers
+  /// chosen to be over them, while there are any; otherwise on the view over
+  /// the map.
+  private func updateModelsLayer() {
+    guard styleLoaded, let style = mapView.style else { return }
+    let current = style.layer(withIdentifier: MapLibreModelsLayer.layerId)
+    if layersAboveModels.isEmpty, !features.hasMarkersAboveModels {
+      if let current { style.removeLayer(current) }
+      modelLayer.requestMapDraw = nil
+      return
+    }
+    if current == nil {
+      let layer = MapLibreModelsLayer(models: modelLayer) { [weak self] in self?.onError?($0) }
+      MapLibreStyleSpec.add(layer, to: style, below: MapLibreFeatures.slotModels, fallback: nil)
+    }
+    modelLayer.requestMapDraw = { [weak self] in
+      (self?.mapView.style?.layer(withIdentifier: MapLibreModelsLayer.layerId) as? MapLibreModelsLayer)?.setNeedsDisplay()
     }
   }
 
@@ -574,7 +628,14 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
       if ["styleJson", "style", "darkStyle", "apiKey", "satelliteTilesUrl"].contains(where: changed) {
         loadStyle(force: changed("satelliteTilesUrl"))
       } else if let style = mapView.style, styleLoaded {
-        if runtimeKey() != appliedRuntimeKey { applyRuntimeStyle(style) }
+        if runtimeKey() != appliedRuntimeKey {
+          // Added again, so under the models until moved.
+          layersAboveModels.removeAll { userLayers.contains($0.id) }
+          applyRuntimeStyle(style)
+          applyLayersAboveModels(style)
+        } else if changed("layersAboveModels") {
+          applyLayersAboveModels(style)
+        }
         if changed("labelLanguage") { loadStyle(force: true) }
         if let placement = options["placementTransitions"] as? Bool { style.performsPlacementTransitions = placement }
       }
@@ -1246,7 +1307,7 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
       case "metersPerPoint":
         ok(mapView.metersPerPoint(atLatitude: (args["latitude"] as? NSNumber)?.doubleValue ?? mapView.centerCoordinate.latitude))
       case "getStyle":
-        ok(["layers": style.layers.map(\.identifier).filter { !$0.hasPrefix("munim-slot") },
+        ok(["layers": style.layers.map(\.identifier).filter { !$0.hasPrefix("munim-slot") && $0 != MapLibreModelsLayer.layerId },
             "sources": style.sources.map(\.identifier), "json": style.styleJSON])
       case "reloadStyle":
         loadStyle(force: true)
@@ -1272,10 +1333,15 @@ final class MapLibreMapEngine: UIView, MunimMapEngine, MunimMapEngineDefaults, M
       case "addLayer":
         let layer = try MapLibreStyleSpec.layer(args, in: style)
         MapLibreStyleSpec.add(layer, to: style, below: args["beforeId"] as? String, fallback: MapLibreFeatures.slotUser)
+        if (options["layersAboveModels"] as? [String])?.contains(layer.identifier) == true { applyLayersAboveModels(style) }
         ok()
       case "removeLayer":
         guard let layer = style.layer(withIdentifier: args["id"] as? String ?? "") else { return ok(false) }
         style.removeLayer(layer)
+        if layersAboveModels.contains(where: { $0.id == layer.identifier }) {
+          layersAboveModels.removeAll { $0.id == layer.identifier }
+          updateModelsLayer()
+        }
         ok(true)
       case "moveLayer":
         guard let layer = style.layer(withIdentifier: args["id"] as? String ?? "") else { return fail("no layer '\(args["id"] ?? "")'") }
@@ -1376,6 +1442,9 @@ final class MapLibreCameraSource: MapCameraSource {
   init(_ engine: MapLibreMapEngine) { self.engine = engine }
 
   var cameraView: UIView? { engine?.mapLibreView }
+
+  /// The engine's own tap recogniser does (`tapped`).
+  let handlesModelTaps = true
 
   func cameraState(previous: MapCameraState?) -> MapCameraState? { engine?.cameraState() }
 

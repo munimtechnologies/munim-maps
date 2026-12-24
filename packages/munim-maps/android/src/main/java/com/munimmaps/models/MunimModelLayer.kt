@@ -110,13 +110,14 @@ class MunimModelLayer(context: Context) {
   /** Draw on the next frame (camera moved, size changed). */
   fun setNeedsRender() = renderer.setNeedsRender()
 
-  /** Id of the nearest model drawn under a point, in pixels in the map view. */
+  /** Id of the nearest model under a point (pixels in the map view) that takes taps (`interactive`). */
   fun modelHit(x: Float, y: Float): String? = renderer.modelHit(x.toDouble(), y.toDouble())
 
-  /** Handles a tap: true (and `onModelPress`) when it hit a model. */
+  /** Handles a tap: true (and one `onModelPress`) when it hit a model. Never without a listener. */
   fun handleTap(x: Float, y: Float): Boolean {
+    val listener = onModelPress ?: return false
     val id = modelHit(x, y) ?: return false
-    onModelPress?.invoke(id)
+    listener(id)
     return true
   }
 

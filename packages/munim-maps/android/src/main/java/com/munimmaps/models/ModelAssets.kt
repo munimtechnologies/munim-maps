@@ -71,6 +71,31 @@ object ModelAssets {
     return File(File(context.applicationContext.cacheDir, "munim-maps"), "$digest.$ext")
   }
 
+  private val hitMeshes = object : LinkedHashMap<String, Result<HitMesh?>>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Result<HitMesh?>>?) = size > 24
+  }
+
+  /**
+   * The triangles of a model file, for taps, shared by the models that use
+   * it. Null when the file has none this can read. Calls back on the main thread.
+   */
+  internal fun loadHitMesh(context: Context, uri: String, completion: (HitMesh?) -> Unit) {
+    synchronized(this) { hitMeshes[uri] }?.let { known ->
+      main.post { completion(known.getOrNull()) }
+      return
+    }
+    load(context, uri) { result ->
+      val bytes = result.getOrNull() ?: return@load completion(null)
+      executor.execute {
+        // Models that asked at the same time find the first one's mesh.
+        val known = synchronized(this) { hitMeshes[uri] }
+        val mesh = if (known != null) known.getOrNull() else HitMesh.parse(bytes)
+        synchronized(this) { hitMeshes[uri] = Result.success(mesh) }
+        main.post { completion(mesh) }
+      }
+    }
+  }
+
   /** Reads a file on the calling thread (a background one), through the disk cache. */
   fun readBlocking(context: Context, uri: String): ByteArray = read(context.applicationContext, uri)
 

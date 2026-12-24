@@ -860,9 +860,22 @@
     return ''
   }
 
-  function handleTap(position) {
+  const takesTaps = (what) => !what || what.kind !== 'model' || !M.modelTakesTaps || M.modelTakesTaps(what.id)
+
+  /** What is under a tap, looking through the models that take none (`interactive: false`). */
+  function pickForTap(position) {
     const scene = M.viewer.scene
-    const what = M.describePick(scene.pick(position))
+    const top = M.describePick(scene.pick(position))
+    if (takesTaps(top)) return top
+    for (const picked of scene.drillPick(position, 16)) {
+      const what = M.describePick(picked)
+      if (what && takesTaps(what)) return what
+    }
+    return undefined
+  }
+
+  function handleTap(position) {
+    const what = pickForTap(position)
     pickEvent(position, what)
     if (what && what.kind === 'marker') {
       M.selectMarker(what.id, true)
@@ -880,12 +893,12 @@
     }
     if (what && what.kind === 'overlay' && what.tappable && M.state.overlayPress) {
       const p = tapPayload(position)
-      M.emit('overlayPress', { id: what.id, kind: what.overlayKind, latitude: p.latitude, longitude: p.longitude })
+      M.emit('overlayPress', { id: what.id, kind: what.overlayKind, latitude: p.latitude, longitude: p.longitude, x: p.x, y: p.y })
       return
     }
     if (what && what.kind === 'feature' && (M.state.selectableFeatures || []).length) {
       const p = tapPayload(position)
-      M.emit('mapFeaturePress', { title: featureTitle(what.properties), latitude: p.latitude, longitude: p.longitude, kind: 'pointOfInterest', category: String(what.properties.building || what.properties.amenity || ''), id: String(what.properties.elementId || what.properties.id || '') })
+      M.emit('mapFeaturePress', { title: featureTitle(what.properties), latitude: p.latitude, longitude: p.longitude, kind: 'pointOfInterest', category: String(what.properties.building || what.properties.amenity || ''), id: String(what.properties.elementId || what.properties.id || ''), x: p.x, y: p.y })
       return
     }
     if (what && what.kind === 'entity' && M.options().selectEntitiesOnTap !== false) {

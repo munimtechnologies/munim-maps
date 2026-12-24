@@ -116,6 +116,8 @@ namespace margelo::nitro::munimmaps {
       double rotation = this->getFieldValue(fieldRotation);
       static const auto fieldFlat = clazz->getField<jboolean>("flat");
       jboolean flat = this->getFieldValue(fieldFlat);
+      static const auto fieldAboveModels = clazz->getField<jboolean>("aboveModels");
+      jboolean aboveModels = this->getFieldValue(fieldAboveModels);
       return NativeMarker(
         id->toStdString(),
         latitude,
@@ -160,7 +162,8 @@ namespace margelo::nitro::munimmaps {
         calloutDetail->toStdString(),
         animationDuration,
         rotation,
-        static_cast<bool>(flat)
+        static_cast<bool>(flat),
+        static_cast<bool>(aboveModels)
       );
     }
 
@@ -170,7 +173,7 @@ namespace margelo::nitro::munimmaps {
      */
     [[maybe_unused]]
     static jni::local_ref<JNativeMarker::javaobject> fromCpp(const NativeMarker& value) {
-      using JSignature = JNativeMarker(jni::alias_ref<jni::JString>, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JMarkerStyle>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayClass<JMarkerBadge>>, double, double, double, jboolean, jni::alias_ref<jni::JString>, jboolean, double, jboolean, double, jni::alias_ref<JMarkerCollisionMode>, jni::alias_ref<JFeatureVisibility>, jni::alias_ref<JFeatureVisibility>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<JNativeCalloutAccessory>, jni::alias_ref<JNativeCalloutAccessory>, jni::alias_ref<jni::JString>, double, double, jboolean);
+      using JSignature = JNativeMarker(jni::alias_ref<jni::JString>, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JMarkerStyle>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayClass<JMarkerBadge>>, double, double, double, jboolean, jni::alias_ref<jni::JString>, jboolean, double, jboolean, double, jni::alias_ref<JMarkerCollisionMode>, jni::alias_ref<JFeatureVisibility>, jni::alias_ref<JFeatureVisibility>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jboolean, jni::alias_ref<JNativeCalloutAccessory>, jni::alias_ref<JNativeCalloutAccessory>, jni::alias_ref<jni::JString>, double, double, jboolean, jboolean);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -218,7 +221,8 @@ namespace margelo::nitro::munimmaps {
         jni::make_jstring(value.calloutDetail),
         value.animationDuration,
         value.rotation,
-        value.flat
+        value.flat,
+        value.aboveModels
       );
     }
   };
