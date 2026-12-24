@@ -168,6 +168,7 @@
 
   let readySent = false
   function onStyleLoad(map) {
+    raisedLayers = []
     const steps = [
       ['imagery', applyImagery],
       ['runtime style', applyRuntimeStyle],
@@ -191,6 +192,11 @@
       } catch (e) {
         M.error('style hook', e)
       }
+    }
+    try {
+      M.applyLayersAboveModels(map)
+    } catch (e) {
+      M.error('could not apply layersAboveModels', e)
     }
     M.providerEvent('styleLoaded', { style: loadedStyleKey })
     if (!readySent) {
@@ -340,6 +346,46 @@
     }
   }
 
+  // MARK: Layers over the 3D models
+
+  let raisedLayers = [] // [{ id, next }]: `layersAboveModels` moved to the top, and what they were under
+
+  /**
+   * `maplibre.layersAboveModels`: on top of the 3D layer, bottom first. GL JS
+   * draws what comes after the 3D layer over the models. (Markers are HTML,
+   * always over the map.) Called again whenever the 3D layer is added.
+   */
+  M.applyLayersAboveModels = function (map = M.map) {
+    if (!map || !M.styleLoaded(map)) return
+    const wanted = Array.isArray(M.options().layersAboveModels) ? M.options().layersAboveModels : []
+    for (const { id, next } of [...raisedLayers].reverse()) {
+      if (!wanted.includes(id) && map.getLayer(id)) map.moveLayer(id, next && map.getLayer(next) ? next : M.userSlot(map))
+    }
+    const kept = raisedLayers.filter((l) => wanted.includes(l.id) && map.getLayer(l.id))
+    raisedLayers = []
+    for (const id of wanted) {
+      if (!map.getLayer(id) || id.startsWith('munim-')) {
+        M.error(`layersAboveModels: there is no layer '${id}' in the style`)
+        continue
+      }
+      const before = kept.find((l) => l.id === id)
+      const order = map.getStyle().layers.map((l) => l.id)
+      raisedLayers.push(before || { id, next: order[order.indexOf(id) + 1] })
+      map.moveLayer(id)
+    }
+  }
+
+  /** Whether one of `layersAboveModels` is drawn at a point: a tap there is not for a model under it. */
+  M.isAboveModels = function (point) {
+    const layers = raisedLayers.map((l) => l.id).filter((id) => M.map.getLayer(id))
+    if (!layers.length) return false
+    const box = [
+      [point.x - 6, point.y - 6],
+      [point.x + 6, point.y + 6],
+    ]
+    return M.map.queryRenderedFeatures(box, { layers }).length > 0
+  }
+
   function runtimeKey() {
     const o = M.options()
     return JSON.stringify(['sources', 'layers', 'images', 'light', 'transition', 'hillshade', 'colorRelief'].map((k) => o[k]))
@@ -440,7 +486,8 @@
     const map = M.map
     if (!map || !map.style) return false
     try {
-      return !!(map.transform && map.transform.getProjectionDataForCustomLayer && map.transform.getProjectionDataForCustomLayer(true).projectionTransition > 0)
+      const data = M.projectionData()
+      return !!data && data.projectionTransition > 0
     } catch (e) {
       return false
     }
@@ -657,7 +704,9 @@
       } catch (e) {
         M.error('could not apply the runtime style', e)
       }
-    }
+      // Layers added again are under the models until raised.
+      M.applyLayersAboveModels()
+    } else if (changed('layersAboveModels')) M.applyLayersAboveModels()
     if (changed('projection')) M.applyProjection()
     if (changed('terrain')) M.applyTerrain()
     if (changed('sky') || changed('projection') || changed('terrain')) M.applySky()

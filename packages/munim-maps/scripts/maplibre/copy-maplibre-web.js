@@ -20,8 +20,9 @@
 // "munimMaps.maplibreBundled" for CocoaPods, `munimMaps.maplibreBundled=true`
 // for Gradle.
 //
-// Copied: `<dest>/maplibre-gl/` = GL JS's dist/maplibre-gl.js and
-// maplibre-gl.css with LICENSE.txt (BSD-3-Clause, about 1.1 MB);
+// Copied: `<dest>/maplibre-gl/` = GL JS's dist/maplibre-gl.mjs, its worker
+// maplibre-gl-worker.mjs and maplibre-gl.css with LICENSE.txt (BSD-3-Clause,
+// about 1.6 MB), or GL JS 5's dist/maplibre-gl.js;
 // `<dest>/three/` = build/three.module.js, build/three.core.js and the
 // three addons the 3D layer imports (GLTFLoader, SkeletonUtils,
 // BufferGeometryUtils, RoomEnvironment) with LICENSE (MIT, about 2.2 MB).
@@ -35,14 +36,28 @@ const path = require('path')
  * The versions the page is written for and the engines load from jsDelivr
  * (MapLibreWebSupport.swift, MapLibreWebEngine.kt). The app's packages should match.
  */
-const MAPLIBRE_GL_VERSION = '5.24.1'
-const THREE_VERSION = '0.187.0'
+const MAPLIBRE_GL_VERSION = '6.23.1'
+const THREE_VERSION = '0.188.0'
 
+/** GL JS 6 is ES modules only, with its worker in a file of its own. */
 const MAPLIBRE_FILES = [
+  'dist/maplibre-gl.mjs',
+  'dist/maplibre-gl-worker.mjs',
+  'dist/maplibre-gl.css',
+  'LICENSE.txt',
+]
+/** GL JS 5, which the page still runs, for apps that have not moved yet. */
+const MAPLIBRE_5_FILES = [
   'dist/maplibre-gl.js',
   'dist/maplibre-gl.css',
   'LICENSE.txt',
 ]
+
+function maplibreFiles(dir) {
+  return [MAPLIBRE_FILES, MAPLIBRE_5_FILES].find((files) =>
+    fs.existsSync(path.join(dir, files[0]))
+  )
+}
 const THREE_FILES = [
   'build/three.module.js',
   'build/three.core.js',
@@ -109,9 +124,9 @@ function resolvePackages(options) {
     version: version(maplibreDir),
     pinned: MAPLIBRE_GL_VERSION,
   }
-  if (!fs.existsSync(path.join(maplibreDir, 'dist', 'maplibre-gl.js'))) {
+  if (!maplibreFiles(maplibreDir)) {
     throw new Error(
-      `no dist/maplibre-gl.js in ${maplibreDir} (maplibre-gl@${maplibre.version}; GL JS 6 is ES modules only, use ${MAPLIBRE_GL_VERSION})`
+      `no dist/maplibre-gl.mjs or dist/maplibre-gl.js in ${maplibreDir} (maplibre-gl@${maplibre.version}; use ${MAPLIBRE_GL_VERSION})`
     )
   }
   const threeDir = packageDir(
@@ -169,7 +184,7 @@ function copy(found, dest) {
   // BSD-3-Clause and MIT: the licences travel with the code.
   copyFiles(
     found.maplibre.dir,
-    MAPLIBRE_FILES,
+    maplibreFiles(found.maplibre.dir),
     path.join(dest, 'maplibre-gl'),
     true
   )

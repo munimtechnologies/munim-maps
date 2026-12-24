@@ -214,7 +214,7 @@ Pod::Spec.new do |s|
 
   # MapLibre GL JS in a WKWebView: the `maplibre` provider's "web" renderer
   # (globe, 3D terrain, sky). Its page (maplibre/page/munim-maplibre) is in
-  # the MunimMapsMapLibre resource bundle; GL JS 5 (BSD-3-Clause) and three.js
+  # the MunimMapsMapLibre resource bundle; GL JS 6 (BSD-3-Clause) and three.js
   # (MIT) come from jsDelivr through the engine's URL handler, cached on
   # disk, or from this bundle when bundled.
   s.subspec "MapLibreWeb" do |ss|

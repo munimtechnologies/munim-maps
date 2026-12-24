@@ -752,7 +752,7 @@ class CesiumMapEngine(context: Context) : MunimMapEngine, MapCameraSource {
     private const val ORIGIN = "https://$HOST"
 
     /** The CesiumJS version the page is written for (and the bundled copy is). */
-    const val CESIUM_VERSION = "1.147.0"
+    const val CESIUM_VERSION = "1.148.1"
 
     @Volatile private var bundled: Boolean? = null
     @Volatile private var baseUrl: String? = null

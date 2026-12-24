@@ -1061,6 +1061,7 @@
     if (map.getLayer('munim-3d')) return
     map.addLayer(customLayer, slot(map))
     layerAdded = true
+    M.applyLayersAboveModels(map)
   }
 
   /** Draws one frame of every item (inside GL JS's render pass). */
@@ -1279,6 +1280,7 @@
     if (!map || !map.getLayer('munim-3d')) return
     const before = slot(map)
     map.moveLayer('munim-3d', before)
+    M.applyLayersAboveModels(map)
   })
   M.on('followTerrain', () => M.repaint())
 

@@ -26,9 +26,9 @@ final class MapLibreWebSchemeHandler: NSObject, WKURLSchemeHandler {
   static let base = "munim-maplibre://app/"
 
   /// MapLibre GL JS version the page is written for (and the bundled copy must be).
-  static let maplibreVersion = "5.24.1"
+  static let maplibreVersion = "6.23.1"
   /// three.js version the 3D layer is written for.
-  static let threeVersion = "0.187.0"
+  static let threeVersion = "0.188.0"
 
   /// The `munim-maplibre` folder in the pod's resource bundle.
   static let root: URL? = {
@@ -73,6 +73,7 @@ final class MapLibreWebSchemeHandler: NSObject, WKURLSchemeHandler {
       if let root = MapLibreWebSchemeHandler.root {
         for folder in [root.appendingPathComponent(name), root.deletingLastPathComponent().appendingPathComponent(name)]
         where FileManager.default.fileExists(atPath: folder.appendingPathComponent("package.json").path)
+          || FileManager.default.fileExists(atPath: folder.appendingPathComponent("maplibre-gl.mjs").path)
           || FileManager.default.fileExists(atPath: folder.appendingPathComponent("maplibre-gl.js").path)
         {
           found = folder
